@@ -1,0 +1,3097 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>個人收支管理 Dashboard (v2.1 Fixed)</title>
+<style>
+    :root{--bg1:#f8fafc;--bg2:#eef2f7;--card:#ffffff;--border:#e2e8f0;--text:#0f172a;--muted:#64748b;--muted-light:#94a3b8;--primary:#3b82f6;--income:#10b981;--expense:#ef4444;--warn:#f59e0b;--btn-bg:#ffffff;--btn-text:#0f172a;--btn-border:#e2e8f0;--btn-bg-hover:#f8fafc;--btn-danger-bg:#fef2f2;--btn-danger-text:#b91c1c;--btn-danger-border:#fecaca}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--text);background:linear-gradient(to bottom,var(--bg1),var(--bg2));min-height:100vh}
+  .container{max-width:1280px;margin:0 auto;padding:24px 20px 64px}
+  
+  /* Header & Layout */
+  .header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px;margin-bottom:24px}
+  .title{font-weight:800;font-size:26px;letter-spacing:-0.02em;color:var(--text)}
+  .subtitle{color:var(--muted);font-size:14px;margin-top:4px;display:flex;align-items:center;gap:8px}
+  .chip{display:inline-flex;align-items:center;font-size:12px;background:#f1f5f9;border:1px solid var(--border);padding:2px 8px;border-radius:999px;color:var(--muted)}
+  
+  /* Cards */
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);transition:box-shadow 0.2s}
+  .card:hover{box-shadow:0 10px 15px -3px rgba(0,0,0,0.05)}
+  .section-title{font-size:18px;font-weight:700;margin:0 0 16px 0;display:flex;justify-content:space-between;align-items:center}
+
+  /* Inputs & Buttons */
+  .btn-group{display:flex;gap:8px}
+    .btn{border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--btn-text);padding:8px 14px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:all 0.18s;display:inline-flex;align-items:center;gap:6px}
+    .btn:hover{background:var(--btn-bg-hover);border-color:var(--muted-light)}
+    .btn-primary{background:var(--text);color:#fff;border-color:var(--text)}
+    .btn-primary:hover{background:#334155;border-color:#334155}
+    .btn-danger{color:var(--btn-danger-text);border-color:var(--btn-danger-border);background:var(--btn-danger-bg)}
+    .btn-danger:hover{background:#fee2e2}
+  input[type="file"]{display:none}
+  
+  select, input[type="date"]{border:1px solid var(--border);padding:8px 12px;border-radius:8px;font-size:14px;background:#fff;color:var(--text);outline:none}
+  select:focus, input:focus{border-color:var(--primary);box-shadow:0 0 0 2px rgba(59,130,246,0.1)}
+
+  /* KPI Stats */
+  .stats-grid{display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:16px;margin-bottom:24px}
+  .stat-item{display:flex;flex-direction:column;gap:4px}
+  .stat-label{font-size:13px;color:var(--muted);font-weight:500}
+  .stat-value{font-size:28px;font-weight:700;letter-spacing:-0.03em;font-family:'Roboto Mono', monospace}
+  .stat-desc{font-size:12px;color:var(--muted-light)}
+  
+  /* Charts Layout - Fixed Overlap Issues */
+  .charts-row{display:grid;grid-template-columns:1fr 2fr;gap:20px;align-items:start;margin-bottom:24px}
+  .charts-row-half{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;margin-bottom:24px}
+  @media(max-width: 960px){ 
+      .charts-row{grid-template-columns:1fr} 
+      .charts-row-half{grid-template-columns:1fr}
+  }
+  
+  .chart-wrapper{position:relative;width:100%;overflow:hidden}
+  /* Pie Chart specific layout */
+  .pie-layout{display:flex;flex-direction:column;align-items:center;height:100%}
+  .pie-container{width:260px;height:260px;flex-shrink:0;position:relative}
+    .pie-legend{
+    margin-top:16px;
+    width:100%;
+    max-height:180px;
+    overflow-y:auto;
+    border-top:1px solid var(--border);
+    padding-top:12px;
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(110px, 1fr));
+    gap:8px;
+  }
+  .legend-item{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer;padding:4px;border-radius:4px;user-select:none}
+  .legend-item:hover{background:#f1f5f9}
+  .legend-item.inactive{opacity:0.4;text-decoration:line-through}
+  .swatch{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+    .pie-overlay{position:absolute;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.92)}
+  
+  /* Table */
+  .table-container{overflow-x:auto;border-radius:12px;border:1px solid var(--border)}
+  table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px}
+    th{background:#f8fafc;color:var(--muted);font-weight:600;text-align:left;padding:12px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;cursor:default;user-select:none}
+        th.sortable{background:linear-gradient(180deg,#f8fafc,#e0e7ff);color:#1e293b;border-bottom-color:#c7d2fe;box-shadow:inset 0 -2px 0 rgba(99,102,241,0.35);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
+        th.sortable:hover{background:#cbd5ff;color:#111827;box-shadow:inset 0 -3px 0 rgba(79,70,229,0.5)}
+        th.sortable .sort-indicator::before{content:'⇅';font-size:10px;margin-right:2px;color:#94a3b8}
+  td{padding:12px 16px;border-bottom:1px solid var(--border);color:var(--text)}
+  tr:hover td{background:#f8fafc}
+  .text-right{text-align:right}
+  .font-mono{font-family:'Roboto Mono', monospace}
+  .tag{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:500}
+  .tag-inc{background:#ecfdf5;color:#047857}
+  .tag-exp{background:#fef2f2;color:#b91c1c}
+  .line-through{text-decoration:line-through;color:var(--muted-light);margin-right:8px;font-size:12px}
+    .sortable{cursor:pointer}
+    .sort-indicator{margin-left:6px;font-size:11px;color:var(--muted-light)}
+    .sort-level-badge{display:inline-flex;align-items:center;justify-content:center;margin-left:4px;width:16px;height:16px;border-radius:999px;font-size:10px;background:#e5e7eb;color:#4b5563}
+    th.sort-multi-level{background:#eef2ff}
+
+  /* Tooltip */
+  .tooltip{position:fixed;pointer-events:none;background:rgba(15,23,42,0.95);color:#fff;padding:8px 12px;border-radius:6px;font-size:12px;z-index:100;display:none;box-shadow:0 4px 6px rgba(0,0,0,0.1)}
+  
+  /* Pagination */
+  .pagination-container {display:flex;justify-content:space-between;align-items:center;margin-top:16px;flex-wrap:wrap;gap:16px}
+  .pagination {display:flex;gap:4px;align-items:center}
+  .page-btn {border:1px solid var(--border);background:#fff;min-width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:6px;cursor:pointer;font-size:13px;color:var(--text);user-select:none}
+  .page-btn:hover:not(:disabled) {background:var(--bg2);border-color:var(--muted-light)}
+  .page-btn.active {background:var(--text);color:#fff;border-color:var(--text)}
+  .page-btn:disabled {opacity:0.5;cursor:not-allowed}
+  
+  /* Loading Overlay */
+  .loading-overlay {position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(255,255,255,0.8);backdrop-filter:blur(2px);z-index:9999;display:none;flex-direction:column;align-items:center;justify-content:center}
+  .spinner {width:40px;height:40px;border:4px solid var(--bg2);border-top-color:var(--primary);border-radius:50%;animation:spin 1s linear infinite}
+  @keyframes spin {to{transform:rotate(360deg)}}
+  .loading-text {margin-top:16px;font-weight:600;color:var(--text)}
+  
+  /* Empty State */
+  .empty-state{text-align:center;padding:40px;color:var(--muted)}
+  
+  /* Custom Dropdown (Multi-select) */
+  .filter-dropdown {position:relative;display:inline-block;min-width:120px}
+    .filter-dropdown summary {list-style:none;cursor:pointer;border:1px solid var(--border);padding:8px 12px;border-radius:999px;font-size:13px;background:#fff;color:var(--text);display:flex;justify-content:space-between;align-items:center;user-select:none;gap:6px}
+    .filter-dropdown summary::after {content:'';width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--muted);margin-left:2px}
+    .filter-dropdown[open] summary {border-color:var(--primary);box-shadow:0 0 0 1px rgba(59,130,246,0.35);background:#eff6ff}
+    .filter-dropdown.disabled summary{opacity:0.5;cursor:not-allowed;background:#f9fafb}
+    .filter-dropdown.disabled summary::after{color:var(--border)}
+    .dropdown-content {position:absolute;top:100%;left:0;margin-top:6px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 25px rgba(15,23,42,0.16);width:220px;max-height:320px;overflow-y:auto;z-index:80;padding:6px}
+    .dropdown-item {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;font-size:13px;border-radius:6px;color:var(--text);transition:background .12s, transform .08s}
+    .dropdown-item:hover {background:var(--bg1);transform:translateY(-1px)}
+    .dropdown-item-main {display:flex;align-items:center;gap:8px;cursor:pointer}
+  .dropdown-item input {margin:0;cursor:pointer}
+    .dropdown-only-btn{border:none;background:transparent;color:#64748b;font-size:12px;padding:0 2px;cursor:pointer;white-space:nowrap;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:2px;font-weight:500}
+    .dropdown-only-btn:hover{color:#2563eb;text-decoration-color:#93c5fd}
+    .dropdown-only-btn:active{color:#1d4ed8;text-decoration-color:#1d4ed8}
+    body.dark .dropdown-only-btn{color:#9ca3af}
+    body.dark .dropdown-only-btn:hover{color:#60a5fa;text-decoration-color:#60a5fa}
+    body.dark .dropdown-only-btn:active{color:#bfdbfe;text-decoration-color:#bfdbfe}
+  
+  /* Pie Chart Controls */
+  .pie-controls {display:flex;gap:8px;align-items:center}
+  .pie-select {font-size:12px;padding:2px 8px;border-radius:99px;background:#f1f5f9;border:1px solid var(--border);color:var(--muted);cursor:pointer;outline:none}
+
+    /* Calendar today highlight */
+    .calendar-cell.today-highlight{
+        background:rgba(125,211,252,0.2);
+        box-shadow:0 0 0 1px rgba(56,189,248,0.8);
+    }
+
+    /* Calendar Section */
+    .calendar-header{display:flex;align-items:center;gap:8px;font-size:14px}
+    .calendar-header .cal-title{font-weight:600;margin-right:auto;display:flex;align-items:center;gap:8px}
+    .calendar-btn{border:1px solid var(--border);background:#fff;color:var(--text);width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;font-size:16px;transition:all .15s}
+    .calendar-btn:hover{background:#f1f5f9}
+    .calendar-btn-wide{width:auto;padding:0 12px;font-size:13px}
+    .calendar-display{min-width:120px;text-align:center;font-weight:700;letter-spacing:.5px}
+    .calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
+    .calendar-cell{background:#fff;border:1px solid var(--border);border-radius:10px;min-height:90px;padding:6px;display:flex;flex-direction:column;justify-content:flex-start;position:relative;font-size:12px;overflow:hidden}
+    .calendar-cell:hover{box-shadow:0 4px 8px -2px rgba(0,0,0,0.08);border-color:var(--muted-light)}
+    .calendar-cell.other-month{opacity:.35}
+    .cal-day-number{font-size:11px;font-weight:600;color:var(--muted);position:absolute;top:6px;right:8px}
+    .cal-income{color:var(--income);font-weight:700;font-size:13px;margin-top:16px;line-height:1.1}
+    .cal-expense{color:var(--expense);font-weight:700;font-size:13px;line-height:1.1}
+    .cal-empty{margin-top:20px;font-size:10px;color:var(--muted-light)}
+    .calendar-weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:4px;font-size:11px;color:var(--muted);font-weight:600;text-align:center}
+    .calendar-legend{margin-top:12px;font-size:11px;color:var(--muted);display:flex;gap:12px}
+    @media(max-width:960px){
+        .calendar-cell{min-height:70px}
+    }
+    /* Calendar day detail modal */
+    .cal-modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,0.45);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:130}
+    .cal-modal{background:var(--card);border-radius:16px;box-shadow:0 20px 45px rgba(15,23,42,0.4);border:1px solid var(--border);max-width:520px;width:90%;max-height:70vh;display:flex;flex-direction:column;overflow:hidden}
+    .cal-modal-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .cal-modal-title{font-size:14px;font-weight:600;color:var(--text)}
+    .cal-modal-sub{font-size:11px;color:var(--muted-light)}
+    .cal-modal-close{border:none;background:transparent;color:var(--muted-light);cursor:pointer;font-size:18px;line-height:1;padding:4px;border-radius:999px}
+    .cal-modal-close:hover{background:rgba(148,163,184,0.18);color:var(--text)}
+    .cal-modal-body{padding:10px 18px 14px 18px;overflow:auto}
+    .cal-detail-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:12px}
+    .cal-detail-item{display:flex;flex-direction:column;border-radius:10px;border:1px solid var(--border);padding:8px 10px;background:var(--bg1)}
+    .cal-detail-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .cal-detail-main{display:flex;flex-direction:column;gap:2px;max-width:70%}
+    .cal-detail-tag{font-size:10px;color:var(--muted-light)}
+    .cal-detail-note{font-size:11px;color:var(--muted)}
+    .cal-detail-amount{font-family:'Roboto Mono', monospace;font-weight:600}
+    .cal-detail-amount.income{color:var(--income)}
+    .cal-detail-amount.expense{color:var(--expense)}
+    .cal-detail-empty{font-size:11px;color:var(--muted-light);text-align:center;padding:12px 0}
+    body.dark .cal-modal{background:#0b1120;border-color:#1f2937}
+    body.dark .cal-detail-item{background:#020617;border-color:#1f2937}
+</style>
+<style>
+    /* Extra injected styles */
+    body.dark{--bg1:#0f172a;--bg2:#132032;--card:#18283a;--border:#2f4154;--text:#f8fafc;--muted:#9ca3af;--muted-light:#6b7785;--primary:#3b82f6;--income:#10b981;--expense:#ef4444;--warn:#f59e0b;--btn-bg:#243044;--btn-text:#f8fafc;--btn-border:#445466;--btn-bg-hover:#334155;--btn-danger-bg:#3a1c21;--btn-danger-text:#f87171;--btn-danger-border:#dc2626;background:linear-gradient(to bottom,var(--bg1),var(--bg2))}
+    body.dark .card{box-shadow:0 4px 6px -1px rgba(255,255,255,0.05)}
+    .kpi-extra{display:flex;flex-direction:column;gap:4px}
+    .search-input{border:1px solid var(--border);padding:8px 12px;border-radius:8px;font-size:14px;background:#fff;color:var(--text);outline:none;width:200px}
+    .search-input:focus{border-color:var(--primary);box-shadow:0 0 0 2px rgba(59,130,246,0.15)}
+    .toggle-dark{border:1px solid var(--btn-border);background:var(--btn-bg);color:var(--btn-text);padding:8px 14px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;transition:all .18s;position:relative}
+    .toggle-dark:hover{background:var(--btn-bg-hover)}
+    .toggle-dark.active{background:var(--primary);color:#fff;border-color:var(--primary);box-shadow:0 0 0 2px rgba(59,130,246,0.35)}
+    body.dark .toggle-dark{border-color:var(--btn-border)}
+    body.dark .btn{box-shadow:0 1px 2px rgba(0,0,0,0.4),0 0 0 1px rgba(255,255,255,0.02) inset}
+    body.dark .btn:hover{box-shadow:0 2px 6px rgba(0,0,0,0.6)}
+    body.dark .btn-danger{background:var(--btn-danger-bg);color:var(--btn-danger-text);border-color:var(--btn-danger-border)}
+    body.dark .btn-danger:hover{background:#4d2329}
+    body.dark .btn-primary{background:var(--primary);border-color:var(--primary)}
+    body.dark .btn-primary:hover{background:#2563eb;border-color:#2563eb}
+    /* Focus ring for accessibility */
+    .btn:focus-visible,.toggle-dark:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(59,130,246,0.45)}
+    body.dark .btn:focus-visible,body.dark .toggle-dark:focus-visible{box-shadow:0 0 0 3px rgba(59,130,246,0.55)}
+
+    /* Table header dark mode tweak */
+    body.dark th{background:#243044;color:#cbd5e1;border-bottom:1px solid #2f4154}
+    body.dark th.sortable{background:linear-gradient(180deg,#243044,#1d2750);color:#e0e7ff;border-bottom-color:#4c51bf;box-shadow:inset 0 -2px 0 rgba(99,102,241,0.5)}
+    body.dark th.sortable:hover{background:#1e1b4b;color:#f8fafc;box-shadow:inset 0 -3px 0 rgba(129,140,248,0.7)}
+    body.dark th.sortable .sort-indicator::before{color:#9ca3af}
+    body.dark tr:hover td{background:#243044}
+    /* Zebra striping for readability */
+    body.dark tbody tr:nth-child(odd) td{background:#18283a}
+    body.dark tbody tr:nth-child(even) td{background:#1c2e41}
+    body.dark td{border-bottom:1px solid #2f4154;color:#f1f5f9}
+    body.dark .tag-inc{background:#0f3b2b;color:#34d399}
+    body.dark .tag-exp{background:#3d1f1f;color:#f87171}
+    
+    /* Calendar dark mode */
+    body.dark .calendar-cell{background:#1c2e41;border:1px solid #2f4154;color:#f1f5f9}
+    body.dark .calendar-cell.other-month{opacity:.4}
+    body.dark .calendar-cell:hover{background:#243951;box-shadow:0 4px 8px -2px rgba(0,0,0,0.6)}
+    body.dark .cal-day-number{color:#9ca3af}
+    body.dark .cal-income{color:#10b981}
+    body.dark .cal-expense{color:#ef4444}
+    body.dark .cal-empty{color:#6b7785}
+    body.dark .calendar-weekdays{color:#9ca3af}
+    body.dark .calendar-legend{color:#9ca3af}
+    /* Dark mode calendar navigation buttons */
+    body.dark .calendar-btn, body.dark .calendar-btn-wide{
+        background:#f1f5f9;
+        color:#0f172a;
+        border:1px solid #445466;
+        box-shadow:0 1px 2px rgba(0,0,0,0.5);
+    }
+    body.dark .calendar-btn:hover, body.dark .calendar-btn-wide:hover{background:#e2e8f0}
+    body.dark .calendar-btn:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(59,130,246,0.45)}
+    
+    /* Dark mode pagination buttons */
+    body.dark .page-btn{
+        background:#f1f5f9;
+        color:#0f172a;
+        border:1px solid #445466;
+        box-shadow:0 1px 2px rgba(0,0,0,0.5);
+    }
+    body.dark .page-btn:hover:not(:disabled){background:#e2e8f0}
+    body.dark .page-btn.active{
+        background:var(--primary);
+        color:#fff;
+        border-color:var(--primary);
+        box-shadow:0 0 0 2px rgba(59,130,246,0.35);
+    }
+    body.dark .page-btn:disabled{
+        background:#1c2e41;
+        color:#6b7785;
+        border-color:#2f4154;
+        box-shadow:none;
+    }
+    /* Dark mode inputs: keep light background but dark text for readability */
+    body.dark select,
+    body.dark input[type="date"],
+    body.dark input[type="text"],
+    body.dark .search-input{
+        background:#f1f5f9;
+        color:#0f172a;
+        border-color:#445466;
+    }
+    body.dark .search-input::placeholder,
+    body.dark input[type="text"]::placeholder{color:#475569}
+    body.dark .filter-dropdown summary{
+        background:#f1f5f9;
+        color:#0f172a;
+        border-color:#445466;
+    }
+    body.dark .dropdown-content{background:#f1f5f9;color:#0f172a;border-color:#445466}
+    body.dark .dropdown-item{color:#0f172a}
+    body.dark .dropdown-item:hover{background:#e2e8f0}
+    body.dark select:focus, body.dark input:focus, body.dark .search-input:focus, body.dark .filter-dropdown[open] summary{
+        border-color:#3b82f6;box-shadow:0 0 0 2px rgba(59,130,246,0.25);
+    }
+    .mini-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}
+    .mini-table th,.mini-table td{padding:4px 8px;text-align:left;border-bottom:1px solid var(--border)}
+    .section-sub{font-size:11px;color:var(--muted-light);font-weight:400}
+
+    /* Floating quick search box (bottom-right) */
+    .floating-search{position:fixed;right:20px;bottom:20px;z-index:120;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:999px;background:rgba(255,255,255,0.95);box-shadow:0 10px 25px rgba(15,23,42,0.18);border:1px solid var(--border);backdrop-filter:blur(8px)}
+    .floating-search-label{font-size:11px;color:var(--muted);white-space:nowrap}
+    .floating-search-input{border:1px solid var(--border);border-radius:999px;padding:6px 10px;font-size:12px;min-width:160px;max-width:220px;background:transparent;color:var(--text);outline:none}
+    .floating-search-input:focus{border-color:var(--primary);box-shadow:0 0 0 2px rgba(59,130,246,0.25);background:#fff}
+    .floating-search-icon{font-size:13px;color:var(--muted-light)}
+    body.dark .floating-search{background:rgba(15,23,42,0.96);border-color:#334155;box-shadow:0 12px 30px rgba(0,0,0,0.7)}
+    body.dark .floating-search-input{border-color:#475569;color:#e5e7eb}
+    body.dark .floating-search-input:focus{border-color:#3b82f6;box-shadow:0 0 0 2px rgba(59,130,246,0.5);background:#020617}
+    body.dark .floating-search-label{color:#9ca3af}
+    body.dark .floating-search-icon{color:#6b7280}
+
+    /* Top merchants ranking table */
+    .merchant-card-header{display:flex;align-items:center;gap:8px}
+    .merchant-card-header .section-sub{font-size:11px;color:var(--muted-light);font-weight:400}
+    .merchant-table-wrapper{max-height:320px;overflow:auto;border-radius:10px;border:1px solid var(--border)}
+    .merchant-table{width:100%;border-collapse:collapse;font-size:13px}
+    .merchant-table thead tr{background:#f8fafc}
+    .merchant-table th,.merchant-table td{padding:8px 12px;border-bottom:1px solid var(--border)}
+    .merchant-table th{font-weight:600;color:var(--muted)}
+    .merchant-table tbody tr:hover td{background:#f1f5f9}
+    .merchant-rank{width:52px;text-align:center;font-weight:700;color:var(--primary)}
+    .merchant-name{font-weight:600;color:var(--text)}
+    .merchant-count{color:var(--muted)}
+    .merchant-amount,.merchant-avg{text-align:right;font-family:'Roboto Mono', monospace}
+    body.dark .merchant-table thead tr{background:#243044}
+    body.dark .merchant-table tbody tr:hover td{background:#1f2937}
+    body.dark .heatmap-header{color:#cbd5e1}
+    body.dark .heatmap-label{color:#e2e8f0}
+    body.dark .heatmap-label-badge{background:#1f2937;color:#e2e8f0}
+    body.dark .heatmap-cell{color:#0f172a}
+    body.dark .heatmap-empty{color:#94a3b8}
+    body.dark .heatmap-legend{color:#94a3b8}
+    body.dark .heatmap-legend-bar{background:linear-gradient(90deg,#1f2937,#60a5fa)}
+
+    /* Heatmap */
+    .heatmap-wrapper{margin-top:8px}
+    .heatmap-grid-container{overflow-x:auto}
+    .heatmap-grid-container.scroll-y{max-height:520px;overflow-y:auto;padding-right:6px}
+    .heatmap-grid{display:grid;gap:6px;align-items:stretch;min-width:360px}
+    .heatmap-header{font-size:12px;font-weight:600;text-align:center;color:var(--muted)}
+    .heatmap-label{font-size:12px;font-weight:600;color:var(--text);display:flex;align-items:center;justify-content:space-between;gap:6px}
+    .heatmap-label-badge{font-size:10px;padding:2px 6px;border-radius:999px;background:#e2e8f0;color:#475569}
+    .heatmap-cell{border-radius:8px;padding:8px;font-size:11px;text-align:center;color:#0f172a;min-height:44px;display:flex;flex-direction:column;justify-content:center;gap:4px;cursor:pointer;transition:transform .12s}
+    .heatmap-cell:hover{transform:translateY(-2px)}
+    .heatmap-empty{font-size:12px;color:var(--muted);text-align:center;padding:24px}
+    .heatmap-legend{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-top:8px}
+    .heatmap-legend-bar{flex:1;height:6px;border-radius:999px;background:linear-gradient(90deg,#e2e8f0,#3b82f6)}
+
+        /* Filter toolbar (macOS / Figma-like) */
+        .filter-card-minimal{
+            margin-bottom:24px;
+            padding:10px 14px;
+            border-radius:14px;
+            background:linear-gradient(180deg,#f9fafb,#eef2f7);
+            border:1px solid rgba(148,163,184,0.3);
+        }
+        .filter-toolbar{
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:12px;
+            flex-wrap:wrap;
+        }
+        .filter-toolbar-left{
+            display:flex;
+            flex-wrap:wrap;
+            gap:10px;
+            align-items:center;
+        }
+        .filter-toolbar-right{
+            display:flex;
+            align-items:center;
+            gap:8px;
+            flex-wrap:wrap;
+        }
+        .filter-toolbar-group{
+            display:flex;
+            align-items:center;
+            gap:6px;
+            padding:4px 8px;
+            border-radius:999px;
+            background:rgba(255,255,255,0.9);
+            border:1px solid rgba(148,163,184,0.4);
+            box-shadow:0 1px 2px rgba(148,163,184,0.25);
+        }
+        .filter-toolbar-label{
+            font-size:11px;
+            font-weight:600;
+            letter-spacing:.04em;
+            text-transform:uppercase;
+            color:var(--muted-light);
+            padding-right:2px;
+            border-right:1px solid rgba(148,163,184,0.5);
+            margin-right:2px;
+        }
+        .filter-toolbar-sep{
+            color:var(--muted-light);
+            font-size:12px;
+        }
+        .filter-toolbar-chips{
+            display:flex;
+            gap:4px;
+        }
+        .amount-group{
+            gap:8px;
+        }
+        .amount-toggle{
+            display:inline-flex;
+            border-radius:999px;
+            background:#e5e7eb;
+            padding:2px;
+        }
+        .amount-toggle-btn{
+            border:none;
+            background:transparent;
+            padding:4px 10px;
+            border-radius:999px;
+            font-size:11px;
+            color:#6b7280;
+            cursor:pointer;
+        }
+        .amount-toggle-btn.active{
+            background:#111827;
+            color:#f9fafb;
+        }
+        .amount-input{
+            width:80px;
+            padding:4px 8px;
+            border-radius:6px;
+            border:1px solid var(--border);
+            font-size:12px;
+        }
+        .filter-chip{
+            padding:4px 10px;
+            border-radius:999px;
+            font-size:11px;
+            background:transparent;
+            border-color:transparent;
+            color:var(--muted);
+        }
+        .filter-chip:hover{
+            background:#e5edff;
+            border-color:#c7d2fe;
+            color:#1d4ed8;
+        }
+        .filter-search-pill{
+            display:flex;
+            align-items:center;
+            gap:6px;
+            padding:6px 10px;
+            border-radius:999px;
+            background:rgba(255,255,255,0.95);
+            border:1px solid rgba(148,163,184,0.5);
+            box-shadow:0 1px 2px rgba(148,163,184,0.25);
+            min-width:230px;
+        }
+        .filter-search-input{
+            border:none !important;
+            background:transparent !important;
+            padding:0;
+            box-shadow:none !important;
+        }
+        .filter-search-input:focus{
+            outline:none;
+        }
+        .filter-toolbar .filter-dropdown summary{
+            font-size:12px;
+            padding:4px 10px;
+            border-radius:999px;
+            border-color:transparent;
+            background:transparent;
+            min-width:auto;
+        }
+        .filter-toolbar .filter-dropdown summary::after{
+            content:"";
+            border:4px solid transparent;
+            border-top-color:var(--muted-light);
+            margin-left:6px;
+        }
+        .filter-toolbar .filter-dropdown[open] summary{
+            background:#eef2ff;
+            border-color:#c7d2fe;
+            box-shadow:0 0 0 1px rgba(129,140,248,0.4);
+        }
+        body.dark .filter-card-minimal{
+            background:linear-gradient(180deg,#020617,#020617);
+            border-color:#1e293b;
+        }
+        body.dark .filter-toolbar-group{
+            background:rgba(15,23,42,0.96);
+            border-color:#334155;
+            box-shadow:0 1px 3px rgba(0,0,0,0.7);
+        }
+        body.dark .filter-toolbar-label{
+            color:#64748b;
+            border-right-color:#1e293b;
+        }
+        body.dark .filter-chip{
+            color:#cbd5f5;
+        }
+        body.dark .filter-chip:hover{
+            background:#1d4ed8;
+            border-color:#1d4ed8;
+            color:#e5e7eb;
+        }
+        body.dark .filter-search-pill{
+            background:rgba(15,23,42,0.98);
+            border-color:#334155;
+            box-shadow:0 1px 3px rgba(0,0,0,0.75);
+        }
+        @media(max-width:960px){
+            .filter-toolbar{
+                align-items:flex-start;
+            }
+            .filter-toolbar-right{
+                width:100%;
+                justify-content:space-between;
+            }
+            .filter-search-pill{
+                flex:1;
+            }
+        }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <header class="header">
+    <div>
+      <div class="title">💰 個人收支 Dashboard</div>
+      <div class="subtitle">
+        <span id="date-range-display">載入中...</span>
+        <span class="chip" id="data-count">0 筆</span>
+        <span class="chip" id="storage-status" style="color:var(--income)">● 已暫存 (請定期下載備份)</span>
+      </div>
+    </div>
+    <div class="btn-group">
+            <button class="toggle-dark" id="btn-dark" title="切換深色模式">🌙 深色</button>
+    </div>
+  </header>
+
+  <!-- Filter Bar (New Layout) -->
+  <div class="card filter-card-minimal">
+      <div class="filter-toolbar">
+          <div class="filter-toolbar-left">
+              <span style="display:inline-flex;align-items:center;gap:6px;margin-right:8px;padding:4px 10px;border-radius:999px;background:#0f172a;color:#f9fafb;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;box-shadow:0 2px 6px rgba(15,23,42,0.25);">
+                  <span style="font-size:11px;opacity:.9;">FILTER</span>
+                  <span>篩選條件</span>
+              </span>
+              <!-- 日期區 -->
+              <div class="filter-toolbar-group">
+                  <span class="filter-toolbar-label">日期</span>
+                  <input type="date" id="date-start" placeholder="開始日期">
+                  <span class="filter-toolbar-sep">~</span>
+                  <input type="date" id="date-end" placeholder="結束日期">
+                  <div class="filter-toolbar-chips">
+                      <button class="btn filter-chip" data-quick-range="this-month">本月</button>
+                      <button class="btn filter-chip" data-quick-range="last-month">上月</button>
+                      <button class="btn filter-chip" data-quick-range="this-year">今年</button>
+                      <button class="btn filter-chip" data-quick-range="all">全部</button>
+                  </div>
+              </div>
+
+              <!-- 分類區 -->
+              <div class="filter-toolbar-group">
+                  <span class="filter-toolbar-label">分類</span>
+                  <details class="filter-dropdown" id="dd-year">
+                      <summary>年：全部</summary>
+                      <div class="dropdown-content" id="list-year"></div>
+                  </details>
+                  <details class="filter-dropdown" id="dd-month">
+                      <summary>月：全部</summary>
+                      <div class="dropdown-content" id="list-month"></div>
+                  </details>
+                  <details class="filter-dropdown" id="dd-mainCat">
+                      <summary>主：全部</summary>
+                      <div class="dropdown-content" id="list-mainCat"></div>
+                  </details>
+                  <details class="filter-dropdown" id="dd-subCat">
+                      <summary>子：全部</summary>
+                      <div class="dropdown-content" id="list-subCat"></div>
+                  </details>
+              </div>
+
+              <!-- 金額區 -->
+              <div class="filter-toolbar-group amount-group">
+                  <span class="filter-toolbar-label">金額</span>
+                  <div class="amount-toggle" id="amount-type-toggle">
+                      <button type="button" class="amount-toggle-btn active" data-type="raw">原始花費金額</button>
+                      <button type="button" class="amount-toggle-btn" data-type="adj">計算調整後金額</button>
+                  </div>
+                  <input type="number" id="amount-min" class="amount-input" placeholder="最小">
+                  <span class="filter-toolbar-sep">~</span>
+                  <input type="number" id="amount-max" class="amount-input" placeholder="最大">
+              </div>
+              <!-- 搜尋區：與金額同一行但獨立膠囊 -->
+              <div class="filter-search-pill" style="margin-left:8px;">
+                  <span class="floating-search-icon">🔍</span>
+                  <input type="text" id="text-search" class="search-input filter-search-input" placeholder="搜尋店家 / 備註">
+              </div>
+              <!-- 重設按鈕也在同一行尾端 -->
+              <button class="btn" id="btn-clear-filter" style="margin-left:8px;">重設</button>
+          </div>
+
+          <div class="filter-toolbar-right"></div>
+      </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="stats-grid">
+    <div class="card stat-item">
+      <div class="stat-label">總收入</div>
+      <div class="stat-value" style="color:var(--income)" id="kpi-income">0</div>
+      <div class="stat-desc">實際入帳</div>
+    </div>
+    <div class="card stat-item">
+      <div class="stat-label">花費金額總支出</div>
+      <div class="stat-value" id="kpi-exp-raw">0</div>
+      <div class="stat-desc">含一次性大額花費</div>
+    </div>
+    <div class="card stat-item" style="border-left:4px solid var(--text)">
+      <div class="stat-label">計算調整後金額 (生活費)</div>
+      <div class="stat-value" id="kpi-exp-adj">0</div>
+      <div class="stat-desc">排除非必要/一次性</div>
+    </div>
+        <div class="card stat-item">
+            <div class="stat-label">淨現金流 (扣除 原始花費金額)</div>
+            <div class="stat-value" id="kpi-net">0</div>
+            <div class="stat-desc" id="kpi-rate">儲蓄率 0%</div>
+        </div>
+  </div>
+
+  <!-- Charts Area -->
+  <div class="charts-row">
+    <!-- Pie Chart -->
+    <div class="card pie-layout">
+      <div class="section-title" style="width:100%">
+        類別分佈
+        <div class="pie-controls">
+          <select id="pie-cat-select" class="pie-select">
+              <option value="main">主分類</option>
+              <option value="sub">子分類</option>
+          </select>
+          <select id="pie-mode-select" class="pie-select">
+              <option value="adj">計算調整後金額</option>
+              <option value="raw">原始花費金額</option>
+          </select>
+        </div>
+      </div>
+      <div class="pie-container">
+                <svg id="pie-chart" viewBox="0 0 200 200" style="width:100%;height:100%"></svg>
+                <div id="pie-overlay" class="empty-state pie-overlay" style="display:none;">無資料</div>
+      </div>
+      <div class="pie-legend" id="pie-legend"></div>
+    </div>
+
+    <!-- Category Breakdown Chart -->
+    <div class="card">
+      <div class="section-title">
+        分類詳細收支
+        <div style="font-size:12px;font-weight:400;display:flex;gap:8px">
+          <span style="display:flex;align-items:center;gap:4px"><span class="swatch" style="background:var(--text)"></span>計算調整後金額</span>
+          <span style="display:flex;align-items:center;gap:4px"><span class="swatch" style="background:#cbd5e1"></span>原始花費金額</span>
+        </div>
+      </div>
+      <div class="chart-wrapper" style="min-height:300px;max-height:500px;overflow-y:auto">
+        <svg id="category-chart" width="100%" height="100%"></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bar Chart -->
+  <div class="card" style="margin-bottom:24px">
+    <div class="section-title">
+      月度收支趨勢
+            <div style="font-size:12px;font-weight:400;display:flex;gap:12px;align-items:center">
+                <div style="display:flex;align-items:center;gap:8px">
+                    <span style="display:flex;align-items:center;gap:4px"><span class="swatch" style="background:var(--text)"></span>計算調整後金額</span>
+                    <span style="display:flex;align-items:center;gap:4px"><span class="swatch" style="background:#cbd5e1"></span>原始花費金額</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:4px">
+                    <span>群組：</span>
+                    <select id="bar-group-mode" style="font-size:11px;padding:2px 8px;border-radius:999px">
+                        <option value="month">By 月</option>
+                        <option value="year">By 年</option>
+                    </select>
+                </div>
+            </div>
+    </div>
+    <div class="chart-wrapper" style="height:300px">
+      <svg id="bar-chart" width="100%" height="100%"></svg>
+    </div>
+  </div>
+
+    <!-- Savings Rate Trend -->
+    <div class="card" style="margin-bottom:24px">
+        <div class="section-title">
+            <div>
+                儲蓄率趨勢
+                <div class="section-sub">費用採用「原始花費金額」</div>
+            </div>
+            <span class="section-sub" id="savings-rate-summary">--</span>
+        </div>
+        <div class="chart-wrapper" style="height:260px">
+            <svg id="savings-chart" width="100%" height="100%"></svg>
+        </div>
+    </div>
+
+    <!-- Category × Month Heatmap -->
+    <div class="card" style="margin-bottom:24px">
+        <div class="section-title">
+            <div>
+                分類 × 月份支出熱度
+                <span class="section-sub">Top 類別 × 篩選月份（原始花費金額，可橫向滾動）</span>
+            </div>
+            <div class="pie-controls">
+                <select id="heatmap-cat-mode" class="pie-select" style="font-size:12px">
+                    <option value="main">主分類</option>
+                    <option value="sub">子分類</option>
+                </select>
+            </div>
+        </div>
+        <div class="heatmap-wrapper">
+            <div class="heatmap-grid-container" id="heatmap-grid-container">
+                <div class="heatmap-grid" id="cat-month-heatmap"></div>
+            </div>
+            <div class="heatmap-empty" id="heatmap-empty" style="display:none">無支出資料可顯示</div>
+        </div>
+        <div class="heatmap-legend" id="heatmap-legend">
+            <span>低</span>
+            <div class="heatmap-legend-bar"></div>
+            <span>高</span>
+        </div>
+    </div>
+
+    <!-- Calendar (Monthly View) -->
+    <div class="card" style="margin-bottom:24px">
+        <div class="section-title" style="margin-bottom:12px">📅 月曆收支分佈</div>
+        <div class="calendar-header">
+            <button class="calendar-btn" id="cal-prev" title="上一月">‹</button>
+            <div class="calendar-display" id="cal-display">--</div>
+            <button class="calendar-btn" id="cal-next" title="下一月">›</button>
+            <button class="calendar-btn calendar-btn-wide" id="cal-today">回本月</button>
+        </div>
+        <div class="calendar-weekdays">
+            <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+        </div>
+        <div id="calendar-grid" class="calendar-grid"></div>
+        <div class="calendar-legend">
+            <span style="display:flex;align-items:center;gap:4px"><span class="swatch" style="background:var(--income)"></span>收入</span>
+            <span style="display:flex;align-items:center;gap:4px"><span class="swatch" style="background:var(--expense)"></span>支出</span>
+            <span style="display:flex;align-items:center;gap:4px;color:var(--muted-light)">
+                <span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:rgba(125,211,252,0.4);box-shadow:0 0 0 1px rgba(56,189,248,0.9);"></span>
+                Today
+            </span>
+            <span style="color:var(--muted-light)">備註：月曆僅受分類與金額篩選影響，不受上方日期範圍限制</span>
+        </div>
+    </div>
+
+  <!-- New Charts: Weekly Pattern & Account Distribution -->
+  <div class="charts-row-half">
+    <div class="card">
+        <div class="section-title">週度消費模式 (平均)</div>
+        <div class="chart-wrapper" style="height:250px">
+            <svg id="week-chart" width="100%" height="100%"></svg>
+        </div>
+    </div>
+    <div class="card">
+        <div class="section-title">帳戶支出分佈</div>
+        <div class="chart-wrapper" style="height:250px">
+            <svg id="account-chart" width="100%" height="100%"></svg>
+        </div>
+    </div>
+  </div>
+
+    <!-- (移除：月度淨現金流趨勢 / 支出金額直方圖) -->
+    <div class="card" style="margin-bottom:24px">
+        <div class="section-title merchant-card-header">
+            <span>前十大店家支出排行</span>
+            <span class="section-sub" id="merchant-summary"></span>
+        </div>
+        <div class="merchant-table-wrapper">
+            <table class="merchant-table" id="merchant-table">
+                <thead>
+                    <tr>
+                        <th class="merchant-rank">排行</th>
+                        <th>店家</th>
+                        <th>筆數</th>
+                        <th class="text-right">總額(原始花費金額)</th>
+                        <th class="text-right">平均</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+  <!-- Data Table -->
+    <div class="section-title">收支明細</div>
+    <div style="font-size:11px;color:var(--muted-light);margin-bottom:6px">
+        點欄位名稱可排序；按住 Shift 再點其它欄位，可設定多欄位排序（先依第一個欄位，再依第二個欄位，以此類推）。
+    </div>
+  <div class="table-container">
+    <table id="data-table">
+      <thead>
+        <tr>
+                    <th class="sortable" data-sort-key="date">日期<span class="sort-indicator" data-sort-indicator="date"></span></th>
+                                        <th class="sortable" data-sort-key="category">主分類<span class="sort-indicator" data-sort-indicator="category"></span></th>
+                                        <th class="sortable" data-sort-key="subcategory">子分類<span class="sort-indicator" data-sort-indicator="subcategory"></span></th>
+                    <th>項目店家 / 備註</th>
+                    <th class="sortable" data-sort-key="account">帳戶<span class="sort-indicator" data-sort-indicator="account"></span></th>
+                    <th class="sortable" data-sort-key="io">收支<span class="sort-indicator" data-sort-indicator="io"></span></th>
+                    <th class="text-right sortable" data-sort-key="raw">原始花費金額<span class="sort-indicator" data-sort-indicator="raw"></span></th>
+                    <th class="text-right sortable" data-sort-key="adj">計算調整後金額<span class="sort-indicator" data-sort-indicator="adj"></span></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  <div class="pagination-container" id="pagination-controls" style="display:none">
+    <div style="font-size:13px;color:var(--muted)">
+      顯示 
+      <select id="page-size-select" style="padding:4px 8px;margin:0 4px">
+        <option value="10">10</option>
+        <option value="30">30</option>
+        <option value="50">50</option>
+        <option value="100">100</option>
+      </select>
+      筆 / 頁，共 <span id="total-items">0</span> 筆
+    </div>
+    <div class="pagination" id="pagination-btns">
+      <!-- Buttons generated by JS -->
+    </div>
+  </div>
+
+  <div style="margin-top:40px;text-align:center;font-size:12px;color:var(--muted-light)">
+    © 2025 Personal Finance Dashboard · Data stored locally in browser
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<div class="loading-overlay" id="loading-overlay">
+  <div class="spinner"></div>
+  <div class="loading-text">資料處理中...</div>
+</div>
+
+<!-- Calendar day detail modal -->
+<div class="cal-modal-backdrop" id="cal-modal">
+    <div class="cal-modal" role="dialog" aria-modal="true" aria-labelledby="cal-modal-title">
+        <div class="cal-modal-header">
+            <div>
+                <div class="cal-modal-title" id="cal-modal-title">--</div>
+                <div class="cal-modal-sub" id="cal-modal-sub"></div>
+            </div>
+            <button class="cal-modal-close" id="cal-modal-close" aria-label="關閉">
+                ×
+            </button>
+        </div>
+        <div class="cal-modal-body">
+            <ul class="cal-detail-list" id="cal-detail-list"></ul>
+            <div class="cal-detail-empty" id="cal-detail-empty" style="display:none">此日期沒有明細資料</div>
+        </div>
+    </div>
+</div>
+
+<!-- Floating quick search (store / note) -->
+<div class="floating-search" title="快速搜尋店家 / 備註">
+    <span class="floating-search-icon">🔍</span>
+    <span class="floating-search-label">搜尋店家/備註</span>
+    <input type="text" id="text-search-floating" class="floating-search-input" placeholder="輸入關鍵字...">
+</div>
+
+<!-- Anime.js for smooth transitions -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js"></script>
+
+<script>
+/* ----------------------------------------------------------------
+   1. Global State & Config
+   ---------------------------------------------------------------- */
+const CONFIG = {
+    storageKey: 'EXPENSE_DASHBOARD_DATA_V1',
+    // Expanded palette with more distinct colors
+    palette: [
+        '#3b82f6', // Blue
+        '#ef4444', // Red
+        '#10b981', // Emerald
+        '#f59e0b', // Amber
+        '#8b5cf6', // Violet
+        '#ec4899', // Pink
+        '#06b6d4', // Cyan
+        '#f97316', // Orange
+        '#6366f1', // Indigo
+        '#84cc16', // Lime
+        '#d946ef', // Fuchsia
+        '#14b8a6', // Teal
+        '#e11d48', // Rose
+        '#0ea5e9', // Sky
+        '#eab308', // Yellow
+        '#a855f7', // Purple
+        '#64748b', // Slate
+        '#78716c', // Stone
+        '#22c55e', // Green
+        '#0f766e', // Dark Teal
+        '#1e3a8a', // Dark Blue
+        '#7f1d1d', // Dark Red
+        '#713f12', // Dark Brown
+        '#be185d'  // Dark Pink
+    ],
+    // 定義必要的 CSV 標頭，用於驗證
+    requiredHeaders: ['原始花費金額', '分類', '月份', '日期', '收支'] 
+};
+
+let RAW_DATA = [];
+let FILTERED_DATA = [];
+let hiddenCategories = new Set(); // 用於圓餅圖篩選
+let currentPage = 1;
+let itemsPerPage = 10;
+let CALENDAR_STATE = null; // {year, month}
+let searchTerm = '';
+let currentSort = [{ key: 'date', dir: 'desc' }]; // 多欄位排序狀態，第一個為優先
+let HEATMAP_MODE = 'main';
+
+// DOM Helper
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => document.querySelectorAll(sel);
+// Escape HTML to avoid XSS from CSV/user data
+function escapeHTML(str){
+    if(str===null||str===undefined) return '';
+    return String(str).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;' }[ch]));
+}
+// Wrap HTML string into <td>; kept as small helper
+function tdWrap(html){ const td=document.createElement('td'); td.innerHTML=html; return td; }
+
+/* ----------------------------------------------------------------
+   2. Data Loading & Persistence (LocalStorage)
+   ---------------------------------------------------------------- */
+async function initApp() {
+    let loadedFromCSV = false;
+    try {
+        const res = await fetch('expense_data.csv?t=' + new Date().getTime()); // 加入 timestamp 避免快取
+        if (res.ok) {
+            const text = await res.text();
+            console.log('Loaded from expense_data.csv');
+            parseAndSaveCSV(text);
+            $('#storage-status').textContent = '● 已讀取外部 CSV';
+            $('#storage-status').style.color = 'var(--primary)';
+            $('#storage-status').style.opacity = '1';
+            loadedFromCSV = true;
+            return;
+        }
+    } catch (e) {
+        console.warn('Fetch CSV failed, falling back to storage/mock', e);
+    }
+
+    // 2. 如果讀取失敗，嘗試從 LocalStorage 讀取
+    const stored = localStorage.getItem(CONFIG.storageKey);
+    
+    if (stored) {
+        try {
+            RAW_DATA = JSON.parse(stored);
+            // 恢復 Date 物件
+            RAW_DATA.forEach(restoreDateObj);
+            console.log('Loaded from LocalStorage');
+            
+            // 使用 resetFilters 初始化為當前月份
+            resetFilters();
+            
+            if (!loadedFromCSV) {
+                 $('#storage-status').textContent = '● 使用快取資料 (讀取 CSV 失敗)';
+                 $('#storage-status').style.color = 'var(--warn)';
+            }
+            return;
+        } catch (e) {
+            console.error('Storage corrupted, clearing...');
+            localStorage.removeItem(CONFIG.storageKey);
+        }
+    }
+
+    // 3. 如果都沒有，載入 Mock Data
+    console.warn('Using Mock Data');
+    loadMockData();
+}
+
+function loadMockData() {
+    const mock = `Id,原始花費金額,分類,子分類,月份,日期,收支帳戶,收支,備註,計算調整後金額,店家
+1,120,餐飲食品,午餐,202505,20250507,現金,支出,雞腿便當,120,池上
+2,35000,3C電子,手機,202510,20251005,信用卡,支出,iPhone 16 (一次性),0,Apple
+3,50000,薪資收入,正職,202510,20251005,薪轉戶,收入,十月薪資,50000,公司`;
+    parseAndSaveCSV(mock);
+}
+
+// CSV parser that handles escaped quotes and embedded newlines
+function parseCSV(text) {
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+    const pushField = () => {
+        row.push(field.trim());
+        field = '';
+    };
+    const pushRow = () => {
+        // Ignore completely empty rows
+        if (row.some(cell => cell !== '')) rows.push(row);
+        row = [];
+    };
+
+    const cleaned = text.replace(/^\uFEFF/, '');
+    for (let i = 0; i < cleaned.length; i++) {
+        const char = cleaned[i];
+        if (char === '"') {
+            if (inQuotes && cleaned[i + 1] === '"') {
+                field += '"';
+                i++;
+            } else {
+                inQuotes = !inQuotes;
+            }
+        } else if (char === ',' && !inQuotes) {
+            pushField();
+        } else if ((char === '\n' || char === '\r') && !inQuotes) {
+            if (char === '\r' && cleaned[i + 1] === '\n') i++;
+            pushField();
+            pushRow();
+        } else {
+            field += char;
+        }
+    }
+    // Push final field/row
+    pushField();
+    pushRow();
+    return rows;
+}
+
+function parseAndSaveCSV(csvText) {
+    showLoading();
+    setTimeout(() => {
+        try {
+            const rows = parseCSV(csvText);
+            if (rows.length < 2) throw new Error("CSV 內容為空");
+
+            const headers = rows[0];
+            
+            // **驗證格式**：檢查是否包含必要欄位
+            const missing = CONFIG.requiredHeaders.filter(h => !headers.includes(h));
+            if (missing.length > 0) {
+                alert(`CSV 格式錯誤！缺少欄位：${missing.join(', ')}`);
+                hideLoading();
+                return;
+            }
+
+            const newData = rows.slice(1).map((cols) => {
+                if (!cols || !cols.length) return null;
+                const obj = {};
+                headers.forEach((h, i) => obj[h] = cols[i] || '');
+                
+                // 數值轉換與安全檢查
+                obj['原始花費金額'] = parseFloat(obj['原始花費金額']) || 0;
+                let adj = parseFloat(obj['計算調整後金額']);
+                obj['計算調整後金額'] = isNaN(adj) ? obj['原始花費金額'] : adj;
+                
+                restoreDateObj(obj); // 建立 Date 物件
+                
+                return obj;
+            }).filter(x => x); // 過濾空行
+
+            RAW_DATA = newData;
+            saveToStorage();
+            
+            resetFilters();
+            renderAll();
+
+        } catch (e) {
+            console.error(e);
+            alert("CSV 解析失敗：" + e.message);
+        } finally {
+            hideLoading();
+        }
+    }, 50);
+}
+
+function restoreDateObj(obj) {
+    let dStr = obj['日期'] || '';
+    // 移除可能的分隔符號，支援 YYYY/MM/DD, YYYY-MM-DD, YYYYMMDD
+    let cleanStr = dStr.replace(/[\/-]/g, '');
+    
+    if (/^\d{8}$/.test(cleanStr)) {
+        const y = parseInt(cleanStr.slice(0,4));
+        const m = parseInt(cleanStr.slice(4,6)) - 1;
+        const d = parseInt(cleanStr.slice(6,8));
+        
+        // 建立本地時間的日期物件 (00:00:00 Local)
+        const dt = new Date(y, m, d);
+        
+        if(!isNaN(dt.getTime())){
+            obj.dateObj = dt;
+            obj.displayDate = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+            return;
+        }
+    }
+    obj.dateObj = null; // 無效日期
+    obj.displayDate = dStr || 'Invalid';
+}
+
+function saveToStorage() {
+    localStorage.setItem(CONFIG.storageKey, JSON.stringify(RAW_DATA));
+}
+
+/* ----------------------------------------------------------------
+    3. Filter Logic
+    ---------------------------------------------------------------- */
+let currentFilters = {
+    year: new Set(['all']),
+    month: new Set(['all']),
+    start: '',
+    end: '',
+    mainCat: new Set(['all']),
+    subCat: new Set(['all']),
+    amountType: 'raw', // 'raw' 原始花費金額, 'adj' 計算調整後金額
+    amountMin: '',
+    amountMax: ''
+};
+
+// 映射主分類 -> 對應子分類集合，用於父子篩選連動
+let CATEGORY_MAP = {};
+
+function initFilterOptions() {
+    const years = [...new Set(RAW_DATA.map(d => d['月份'].substring(0,4)))].sort().reverse();
+    const months = ['01','02','03','04','05','06','07','08','09','10','11','12'];
+    const mainCats = [...new Set(RAW_DATA.map(d => d['分類'] || '(未分類)'))].sort();
+
+    CATEGORY_MAP = {};
+    RAW_DATA.forEach(d => {
+        const main = d['分類'] || '(未分類)';
+        const sub = d['子分類'] || '(未分類)';
+        if (!CATEGORY_MAP[main]) CATEGORY_MAP[main] = new Set();
+        CATEGORY_MAP[main].add(sub);
+    });
+    
+    renderDropdown('year', years, (val) => val);
+    renderDropdown('month', months, (val) => `${val}月`);
+    renderDropdown('mainCat', mainCats, (val) => val);
+
+    const effectiveMainCats = currentFilters.mainCat.has('all') ? mainCats : Array.from(currentFilters.mainCat);
+    const subSet = new Set();
+    effectiveMainCats.forEach(m => {
+        const subs = CATEGORY_MAP[m];
+        if (subs) subs.forEach(s => subSet.add(s));
+    });
+    const subCats = [...subSet].sort();
+    renderDropdown('subCat', subCats, (val) => val);
+    
+    updateDropdownSummary('year');
+    updateDropdownSummary('month');
+    updateDropdownSummary('mainCat');
+    updateDropdownSummary('subCat');
+}
+
+function renderDropdown(type, items, labelFn) {
+    const list = $(`#list-${type}`);
+    list.innerHTML = '';
+    // Fix: Use JSON for safe dataset storage to avoid comma issues
+    list.dataset.items = JSON.stringify(items);
+    
+    const allItem = document.createElement('label');
+    allItem.className = 'dropdown-item';
+    allItem.innerHTML = `<input type="checkbox" value="all" ${currentFilters[type].has('all') ? 'checked' : ''}> 全部`;
+    list.appendChild(allItem);
+    
+    const hr = document.createElement('div');
+    hr.style.borderTop = '1px solid var(--border)';
+    hr.style.margin = '4px 0';
+    list.appendChild(hr);
+
+    items.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'dropdown-item';
+
+        const label = document.createElement('label');
+        label.style.display = 'flex';
+        label.style.alignItems = 'center';
+        label.style.gap = '6px';
+        label.style.flex = '1';
+
+        const isChecked = currentFilters[type].has('all') || currentFilters[type].has(item);
+        label.innerHTML = `<input type="checkbox" value="${escapeHTML(item)}" ${isChecked ? 'checked' : ''}> ${escapeHTML(labelFn(item))}`;
+
+        row.appendChild(label);
+
+        const onlyBtn = document.createElement('button');
+        onlyBtn.type = 'button';
+        onlyBtn.textContent = '僅選擇';
+        onlyBtn.className = 'dropdown-only-btn'; // Use class for styling
+
+        onlyBtn.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            
+            const allValues = JSON.parse(list.dataset.items);
+            currentFilters[type] = new Set([item]);
+
+            const inputs = list.querySelectorAll('input[type="checkbox"]');
+            inputs.forEach(inp => {
+                if (inp.value === 'all') inp.checked = false;
+                else inp.checked = (inp.value === item);
+            });
+
+            updateDropdownSummary(type);
+
+            if (type === 'mainCat') {
+                const mainCatsAll = [...new Set(RAW_DATA.map(d => d['分類'] || '(未分類)'))].sort();
+                const effectiveMainCats = currentFilters.mainCat.has('all') ? mainCatsAll : Array.from(currentFilters.mainCat);
+
+                const subSet = new Set();
+                effectiveMainCats.forEach(m => {
+                    const subs = CATEGORY_MAP[m];
+                    if (subs) subs.forEach(s => subSet.add(s));
+                });
+                const allowedSubCats = [...subSet];
+
+                if (!currentFilters.subCat.has('all')) {
+                    const pruned = new Set();
+                    currentFilters.subCat.forEach(s => {
+                        if (allowedSubCats.includes(s)) pruned.add(s);
+                    });
+                    currentFilters.subCat = pruned.size ? pruned : new Set(['all']);
+                }
+
+                renderDropdown('subCat', allowedSubCats.sort(), (v) => v);
+                updateDropdownSummary('subCat');
+            }
+
+            applyFilters();
+        });
+
+        row.appendChild(onlyBtn);
+        list.appendChild(row);
+    });
+
+    if(!list.dataset.bound){
+        list.addEventListener('change', (e) => {
+            if (type === 'year' || type === 'month') {
+                currentFilters.start = '';
+                currentFilters.end = '';
+                $('#date-start').value = '';
+                $('#date-end').value = '';
+            }
+
+            const val = e.target.value;
+            const checked = e.target.checked;
+            const inputs = list.querySelectorAll('input[type="checkbox"]');
+            const allValues = JSON.parse(list.dataset.items);
+            
+            if (val === 'all') {
+                if (checked) {
+                    currentFilters[type] = new Set(['all']);
+                    inputs.forEach(inp => {
+                        if (inp.value !== 'all') inp.checked = true;
+                    });
+                } else {
+                    currentFilters[type] = new Set();
+                    inputs.forEach(inp => inp.checked = false);
+                }
+            } else {
+                if (checked) {
+                    if (currentFilters[type].has('all')) {
+                        currentFilters[type] = new Set(allValues);
+                        currentFilters[type].delete('all');
+                    }
+                    currentFilters[type].add(val);
+                } else {
+                    if (currentFilters[type].has('all')) {
+                        const remaining = allValues.filter(v => v !== val);
+                        currentFilters[type] = new Set(remaining);
+                    } else {
+                        currentFilters[type].delete(val);
+                    }
+                    currentFilters[type].delete('all');
+                    list.querySelector('input[value="all"]').checked = false;
+                }
+
+                const allIndividual = Array.from(inputs).filter(i => i.value !== 'all');
+                if (allIndividual.length && allIndividual.every(i => i.checked)) {
+                    currentFilters[type].add('all');
+                    list.querySelector('input[value="all"]').checked = true;
+                }
+            }
+
+            if (type === 'mainCat') {
+                const mainCatsAll = [...new Set(RAW_DATA.map(d => d['分類'] || '(未分類)'))].sort();
+                const effectiveMainCats = currentFilters.mainCat.has('all') ? mainCatsAll : Array.from(currentFilters.mainCat);
+
+                const subSet = new Set();
+                effectiveMainCats.forEach(m => {
+                    const subs = CATEGORY_MAP[m];
+                    if (subs) subs.forEach(s => subSet.add(s));
+                });
+                const allowedSubCats = [...subSet];
+
+                if (!currentFilters.subCat.has('all')) {
+                    const pruned = new Set();
+                    currentFilters.subCat.forEach(s => {
+                        if (allowedSubCats.includes(s)) pruned.add(s);
+                    });
+                    currentFilters.subCat = pruned.size ? pruned : new Set(['all']);
+                }
+
+                renderDropdown('subCat', allowedSubCats.sort(), (v) => v);
+                updateDropdownSummary('subCat');
+            }
+
+            updateDropdownSummary(type);
+            applyFilters();
+        });
+        list.dataset.bound='1';
+    }
+}
+
+function updateDropdownSummary(type) {
+    const summary = $(`#dd-${type} summary`);
+    const set = currentFilters[type];
+    const labelMap = { year: '年份', month: '月份', mainCat: '主分類', subCat: '子分類' };
+    const label = labelMap[type] || type;
+
+    if (!set || set.size === 0) {
+        summary.textContent = `${label}: 尚未選擇`;
+        if (type === 'mainCat') {
+            const subDd = document.getElementById('dd-subCat');
+            if (subDd) {
+                subDd.classList.add('disabled');
+                subDd.removeAttribute('open');
+                const subSummary = subDd.querySelector('summary');
+                if (subSummary) subSummary.textContent = `${labelMap.subCat}: 尚未選擇`;
+            }
+        }
+        return;
+    }
+
+    const list = $(`#list-${type}`);
+    let isAll = set.has('all') || set.size === 0;
+    if (!isAll && list && list.dataset.items) {
+        const allValues = JSON.parse(list.dataset.items);
+        if (allValues.length && set.size === allValues.length) {
+            isAll = true;
+            currentFilters[type] = new Set(['all']);
+            const inputs = list.querySelectorAll('input[type="checkbox"]');
+            inputs.forEach(inp => inp.checked = true);
+        }
+    }
+
+    if (isAll) {
+        summary.textContent = `${label}: 全部`;
+    } else {
+        summary.textContent = `${label}: 已選 ${set.size} 項`;
+    }
+
+    if (type === 'mainCat') {
+        const subDd = document.getElementById('dd-subCat');
+        if (subDd) subDd.classList.remove('disabled');
+    }
+}
+
+function applyFilters() {
+    showLoading();
+    setTimeout(() => {
+        try {
+            // Pre-calculate Date constraints for Local Time comparison
+            let startDateConstraint = null;
+            let endDateConstraint = null;
+            
+            if (currentFilters.start) {
+                const [sy, sm, sd] = currentFilters.start.split('-').map(Number);
+                startDateConstraint = new Date(sy, sm - 1, sd); // Local 00:00:00
+            }
+            
+            if (currentFilters.end) {
+                const [ey, em, ed] = currentFilters.end.split('-').map(Number);
+                endDateConstraint = new Date(ey, em - 1, ed); 
+                endDateConstraint.setHours(23, 59, 59, 999); // Local End of Day
+            }
+
+            FILTERED_DATA = RAW_DATA.filter(d => {
+                if(!d.dateObj) return false; 
+                const y = d['月份'].substring(0,4);
+                const m = d['月份'].substring(4,6);
+
+                const yearMatch = currentFilters.year.has('all') || currentFilters.year.has(y);
+                const monthMatch = currentFilters.month.has('all') || currentFilters.month.has(m);
+
+                const mainVal = d['分類'] || '(未分類)';
+                const subVal = d['子分類'] || '(未分類)';
+                const mainMatch = currentFilters.mainCat.has('all') || currentFilters.mainCat.has(mainVal);
+                const subMatch = currentFilters.subCat.has('all') || currentFilters.subCat.has(subVal);
+
+                if (!yearMatch) return false;
+                if (!monthMatch) return false;
+                if (!mainMatch) return false;
+                if (!subMatch) return false;
+                
+                // Fix: Compare Dates as Objects (Local Time vs Local Time)
+                if (startDateConstraint && d.dateObj < startDateConstraint) return false;
+                if (endDateConstraint && d.dateObj > endDateConstraint) return false;
+                
+                if (currentFilters.amountMin || currentFilters.amountMax) {
+                    const raw = Number(d['原始花費金額']) || 0;
+                    const adj = Number(d['計算調整後金額']) || raw;
+                    const target = currentFilters.amountType === 'adj' ? adj : raw;
+                    if (currentFilters.amountMin && target < Number(currentFilters.amountMin)) return false;
+                    if (currentFilters.amountMax && target > Number(currentFilters.amountMax)) return false;
+                }
+                if (searchTerm) {
+                    const hay = ((d['店家'] || '') + ' ' + (d['備註'] || '')).toLowerCase();
+                    if (!hay.includes(searchTerm)) return false;
+                }
+                return true;
+            });
+            currentPage = 1;
+            updateUI();
+        } catch(err){
+            console.error('Filter error', err);
+        } finally {
+            hideLoading();
+        }
+    }, 10);
+}
+
+function resetFilters() {
+    const datasetWithDates = RAW_DATA.filter(d => d.dateObj);
+    let targetDate = null;
+
+    if (datasetWithDates.length) {
+        targetDate = datasetWithDates.reduce((max, current) => {
+            if (!max) return current;
+            return current.dateObj > max.dateObj ? current : max;
+        }, null).dateObj;
+    } else {
+        targetDate = new Date();
+    }
+
+    const y = targetDate.getFullYear();
+    const monthIndex = targetDate.getMonth();
+    const m = String(monthIndex + 1).padStart(2, '0');
+    const lastDay = new Date(y, monthIndex + 1, 0).getDate();
+
+    const start = `${y}-${m}-01`;
+    const end = `${y}-${m}-${String(lastDay).padStart(2, '0')}`;
+
+    setDateRange(start, end, { resetSearch: true, initFilters: true });
+}
+
+function setDateRange(start, end, options = {}) {
+    const { resetSearch = false, initFilters = false } = options;
+    currentFilters.start = start;
+    currentFilters.end = end;
+    $('#date-start').value = start;
+    $('#date-end').value = end;
+
+    if (resetSearch) {
+        searchTerm = '';
+        const searchInput = $('#text-search');
+        if (searchInput) searchInput.value = '';
+        const floating = document.getElementById('text-search-floating');
+        if (floating) floating.value = '';
+    }
+
+    syncFiltersFromDateRange();
+    if (initFilters) initFilterOptions();
+    applyFilters();
+}
+
+function renderAll() {
+    initFilterOptions();
+    applyFilters();
+}
+
+function applyQuickRange(type) {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth(); // 0-based
+
+    if (type === 'this-month') {
+        const mm = String(m + 1).padStart(2, '0');
+        const first = `${y}-${mm}-01`;
+        const lastDay = new Date(y, m + 1, 0).getDate();
+        const last = `${y}-${mm}-${String(lastDay).padStart(2, '0')}`;
+        setDateRange(first, last, { resetSearch: false, initFilters: true });
+    } else if (type === 'last-month') {
+        const d = new Date(y, m - 1, 1);
+        const ly = d.getFullYear();
+        const lm = d.getMonth(); // 0-based
+        const mm = String(lm + 1).padStart(2, '0');
+        const first = `${ly}-${mm}-01`;
+        const lastDay = new Date(ly, lm + 1, 0).getDate();
+        const last = `${ly}-${mm}-${String(lastDay).padStart(2, '0')}`;
+        setDateRange(first, last, { resetSearch: false, initFilters: true });
+    } else if (type === 'this-year') {
+        const first = `${y}-01-01`;
+        const last = `${y}-12-31`;
+        setDateRange(first, last, { resetSearch: false, initFilters: true });
+    } else if (type === 'all') {
+        currentFilters.start = '';
+        currentFilters.end = '';
+        $('#date-start').value = '';
+        $('#date-end').value = '';
+
+        const years = [...new Set(RAW_DATA.map(d => d['月份'].substring(0,4)))];
+        const months = ['01','02','03','04','05','06','07','08','09','10','11','12'];
+        currentFilters.year = new Set(years);
+        currentFilters.month = new Set(months);
+
+        currentFilters.mainCat = new Set(['all']);
+        currentFilters.subCat = new Set(['all']);
+
+        initFilterOptions();
+        applyFilters();
+    }
+}
+
+function updateUI() {
+    $('#data-count').textContent = `${FILTERED_DATA.length} 筆`;
+    
+    if (FILTERED_DATA.length > 0) {
+        let minD = FILTERED_DATA[0];
+        let maxD = FILTERED_DATA[0];
+        for (let i = 1; i < FILTERED_DATA.length; i++) {
+            const d = FILTERED_DATA[i];
+            if (d.dateObj < minD.dateObj) minD = d;
+            if (d.dateObj > maxD.dateObj) maxD = d;
+        }
+        $('#date-range-display').textContent = `${minD.displayDate} ~ ${maxD.displayDate}`;
+    } else {
+        $('#date-range-display').textContent = '無資料範圍';
+    }
+
+    renderStats();
+    renderTable();
+    renderPieChart();
+    renderBarChart();
+    renderSavingsRateChart();
+    renderCategoryBreakdown();
+    renderWeekChart();
+    renderAccountChart();
+    renderCategoryMonthHeatmap();
+    // Calendar needs to re-fetch its own data subset
+    renderCalendar();
+    renderMerchantTable();
+}
+
+/* ----------------------------------------------------------------
+   4. Statistics & Animate
+   ---------------------------------------------------------------- */
+function formatMoney(n) {
+    const sign = n < 0 ? '-' : '';
+    const abs = Math.floor(Math.abs(n)).toLocaleString();
+    return sign + '$' + abs;
+}
+
+function formatCompactMoney(n) {
+    const sign = n < 0 ? '-' : '';
+    const abs = Math.abs(n);
+    if (abs >= 100000000) return sign + (abs / 100000000).toFixed(1) + '億';
+    if (abs >= 10000) return sign + (abs / 10000).toFixed(1) + '萬';
+    if (abs === 0) return '0';
+    return sign + Math.round(abs).toLocaleString();
+}
+
+function renderStats() {
+    let inc = 0, expRaw = 0, expAdj = 0;
+    FILTERED_DATA.forEach(d => {
+        if (d['收支'] === '收入') inc += d['計算調整後金額'];
+        else {
+            expRaw += d['原始花費金額'];
+            expAdj += d['計算調整後金額'];
+        }
+    });
+    
+    const net = inc - expRaw;
+    const rate = inc > 0 ? Math.round((net / inc) * 100) : 0;
+
+    animateNumber($('#kpi-income'), inc);
+    animateNumber($('#kpi-exp-raw'), expRaw);
+    animateNumber($('#kpi-exp-adj'), expAdj);
+    animateNumber($('#kpi-net'), net);
+    
+    $('#kpi-net').style.color = net >= 0 ? 'var(--income)' : 'var(--expense)';
+    $('#kpi-rate').textContent = `儲蓄率 ${rate}%`;
+}
+
+function animateNumber(el, finalVal) {
+    const startVal = parseInt(el.textContent.replace(/[^0-9-]/g, '')) || 0;
+    const obj = { val: startVal };
+    anime({
+        targets: obj,
+        val: finalVal,
+        round: 1,
+        easing: 'easeOutExpo',
+        duration: 600,
+        update: () => el.textContent = formatMoney(obj.val)
+    });
+}
+
+/* ----------------------------------------------------------------
+   5. Charts (Fixed Overlap Bugs)
+   ---------------------------------------------------------------- */
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function createSVGElement(tag, attrs={}) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (let k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+}
+
+// --- Pie Chart ---
+function renderPieChart() {
+    const svg = $('#pie-chart');
+    const legendContainer = $('#pie-legend');
+    const emptyState = $('#pie-overlay');
+    const mode = $('#pie-mode-select').value;
+    const catType = $('#pie-cat-select').value; // 'main' or 'sub'
+    
+    svg.innerHTML = '';
+    legendContainer.innerHTML = '';
+    
+    const groups = {};
+    FILTERED_DATA.forEach(d => {
+        const val = mode === 'raw' ? d['原始花費金額'] : d['計算調整後金額'];
+        if (d['收支'] === '支出' && val > 0) {
+            let c = catType === 'main' ? d['分類'] : d['子分類'];
+            if (!c) c = '(未分類)';
+            groups[c] = (groups[c] || 0) + val;
+        }
+    });
+
+    let sorted = Object.entries(groups).sort((a,b) => b[1] - a[1]);
+    let activeData = sorted.filter(([cat]) => !hiddenCategories.has(cat));
+    let total = activeData.reduce((sum, [_, v]) => sum + v, 0);
+
+    if (activeData.length === 0) {
+        svg.style.display = 'none';
+        emptyState.style.display = 'flex';
+        renderPieLegend(sorted);
+        return;
+    } else {
+        svg.style.display = 'block';
+        emptyState.style.display = 'none';
+    }
+
+    let startAngle = 0;
+    const cx = 100, cy = 100, r = 90;
+
+    activeData.forEach(([cat, val], idx) => {
+        const percent = val / total;
+        const angle = percent * Math.PI * 2;
+        const endAngle = startAngle + angle;
+        
+        // Consistent coloring based on original index in sorted list
+        const originalIdx = sorted.findIndex(item => item[0] === cat);
+        const color = CONFIG.palette[originalIdx % CONFIG.palette.length];
+
+        const x1 = cx + r * Math.cos(startAngle - Math.PI/2);
+        const y1 = cy + r * Math.sin(startAngle - Math.PI/2);
+        const x2 = cx + r * Math.cos(endAngle - Math.PI/2);
+        const y2 = cy + r * Math.sin(endAngle - Math.PI/2);
+        
+        const largeArc = percent > 0.5 ? 1 : 0;
+        const d = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+
+        let path;
+        if (percent >= 0.9999) {
+            path = createSVGElement('circle', {
+                cx: cx, cy: cy, r: r,
+                fill: color, stroke: '#fff', 'stroke-width': 1,
+                style: 'transform-origin: 100px 100px'
+            });
+        } else {
+            path = createSVGElement('path', {
+                d: d, fill: color, stroke: '#fff', 'stroke-width': 1,
+                style: 'transform-origin: 100px 100px'
+            });
+        }
+
+        path.addEventListener('mouseenter', (e) => {
+            path.style.opacity = 0.8;
+            showTooltip(e, `${escapeHTML(cat)}<br><b>${formatMoney(val)}</b> (${(percent*100).toFixed(1)}%)`);
+        });
+        path.addEventListener('mousemove', moveTooltip);
+        path.addEventListener('mouseleave', () => {
+            path.style.opacity = 1;
+            hideTooltip();
+        });
+
+        anime({
+            targets: path,
+            opacity: [0, 1],
+            scale: [0.8, 1],
+            easing: 'easeOutElastic(1, .6)',
+            duration: 800,
+            delay: idx * 50
+        });
+
+        svg.appendChild(path);
+        startAngle = endAngle;
+    });
+
+    renderPieLegend(sorted);
+}
+
+function renderPieLegend(allEntries) {
+    const container = $('#pie-legend');
+    container.innerHTML = '';
+    
+    allEntries.forEach(([cat, val], idx) => {
+        const div = document.createElement('div');
+        div.className = 'legend-item';
+        if (hiddenCategories.has(cat)) div.classList.add('inactive');
+        
+        const color = CONFIG.palette[idx % CONFIG.palette.length];
+        div.innerHTML = `<div class="swatch" style="background:${color}"></div>${escapeHTML(cat)}`;
+        
+        div.addEventListener('click', () => {
+            if (hiddenCategories.has(cat)) hiddenCategories.delete(cat);
+            else hiddenCategories.add(cat);
+            renderPieChart();
+            renderCategoryBreakdown();
+        });
+        
+        container.appendChild(div);
+    });
+}
+
+// --- Bar Chart ---
+function renderBarChart() {
+    const svg = $('#bar-chart');
+    svg.innerHTML = '';
+    const w = svg.clientWidth || 600; 
+    const h = svg.clientHeight || 300;
+    const pad = { t: 20, b: 30, l: 50, r: 20 };
+    const modeSel = document.getElementById('bar-group-mode');
+    const groupMode = modeSel ? modeSel.value : 'month';
+
+    const agg = {};
+    FILTERED_DATA.forEach(d => {
+        if (d['收支'] === '支出') {
+            const ym = d['月份'] || '';
+            if (!/^\d{6}$/.test(ym)) return;
+            const key = groupMode === 'year' ? ym.substring(0,4) : ym;
+            if (!agg[key]) agg[key] = { raw: 0, adj: 0 };
+            agg[key].raw += d['原始花費金額'];
+            agg[key].adj += d['計算調整後金額'];
+        }
+    });
+
+    let keys = Object.keys(agg).sort();
+    if (keys.length === 0) return;
+
+    const isYearMode = groupMode === 'year';
+    const uniqueYears = isYearMode ? new Set(keys) : new Set(keys.map(k => k.substring(0,4)));
+    const isMultiYear = uniqueYears.size > 1;
+    const stepEstimate = (w - pad.l - pad.r) / keys.length;
+    const isCrowded = stepEstimate < 50 && !isYearMode;
+
+    if (isCrowded) {
+        pad.b = 80;
+    } else if (!isYearMode && isMultiYear) {
+        pad.b = 50;
+    }
+
+    const maxVal = Math.max(...keys.map(k => agg[k].raw)) || 100;
+    const yMax = maxVal * 1.1;
+
+    // Grid Lines
+    for (let i=0; i<=4; i++) {
+        const yVal = (yMax / 4) * i;
+        const yPos = (h - pad.b) - (yVal / yMax) * (h - pad.b - pad.t);
+        
+        const line = createSVGElement('line', {
+            x1: pad.l, x2: w - pad.r, y1: yPos, y2: yPos,
+            stroke: '#e2e8f0', 'stroke-dasharray': '4 4'
+        });
+        svg.appendChild(line);
+        
+        const text = createSVGElement('text', {
+            x: pad.l - 8, y: yPos + 4, 'text-anchor': 'end',
+            'font-size': 10, fill: '#94a3b8'
+        });
+        text.textContent = yVal >= 1000 ? (yVal/1000).toFixed(1)+'k' : Math.round(yVal);
+        svg.appendChild(text);
+    }
+
+    const barW = Math.min(40, (w - pad.l - pad.r) / keys.length * 0.6);
+    const step = (w - pad.l - pad.r) / keys.length;
+
+    keys.forEach((key, i) => {
+        const data = agg[key];
+        const cx = pad.l + step * i + step/2;
+        const x = cx - barW/2;
+        const bottomY = h - pad.b;
+        
+        // Raw Bar (Ghost)
+        if (data.raw > data.adj) {
+            const rawH = (data.raw / yMax) * (h - pad.b - pad.t);
+            const rectRaw = createSVGElement('rect', {
+                x: x, y: bottomY - rawH, width: barW, height: rawH,
+                fill: '#cbd5e1', rx: 4
+            });
+            svg.appendChild(rectRaw);
+        }
+
+        // Adj Bar
+        const adjH = (data.adj / yMax) * (h - pad.b - pad.t);
+        const rectAdj = createSVGElement('rect', {
+            x: x, y: bottomY, width: barW, height: 0, 
+            fill: 'var(--text)', rx: 4
+        });
+        
+        anime({
+            targets: rectAdj,
+            height: adjH,
+            y: bottomY - adjH,
+            easing: 'easeOutQuart',
+            duration: 800,
+            delay: i * 100
+        });
+        svg.appendChild(rectAdj);
+
+        // Label
+        const label = createSVGElement('text', {
+            x: cx, y: h - 10, 'text-anchor': 'middle',
+            'font-size': 11, fill: '#64748b'
+        });
+        
+        if (groupMode === 'year') {
+            label.textContent = key;
+        } else if (isMultiYear) {
+            label.textContent = `${key.substring(0,4)}/${key.substring(4)}`;
+        } else {
+            label.textContent = key.substring(4);
+        }
+
+        if (isCrowded) {
+            const axisY = h - pad.b;
+            const labelY = axisY + 12;
+            label.setAttribute('transform', `rotate(45, ${cx}, ${labelY})`);
+            label.setAttribute('text-anchor', 'start');
+            label.setAttribute('x', cx);
+            label.setAttribute('y', labelY);
+            label.setAttribute('font-size', '10');
+        } else {
+            label.setAttribute('y', h - 15);
+        }
+        
+        svg.appendChild(label);
+
+        // Hit Area
+        const hitRect = createSVGElement('rect', {
+            x: pad.l + step * i, y: 0, width: step, height: h,
+            fill: 'transparent', style: 'cursor:pointer'
+        });
+        
+        hitRect.addEventListener('mouseenter', (e) => {
+            let tipKey = key;
+            if (groupMode === 'month') tipKey = key.substring(0,4) + '-' + key.substring(4);
+            
+            let tip = `<div style="margin-bottom:4px;font-weight:bold">${tipKey}</div>`;
+            if (data.raw > data.adj) {
+                tip += `<div style="color:#cbd5e1;font-size:11px">原始花費金額: ${formatMoney(data.raw)}</div>`;
+            }
+            tip += `<div>計算調整後金額: <b>${formatMoney(data.adj)}</b></div>`;
+            showTooltip(e, tip);
+            hitRect.setAttribute('fill', 'rgba(0,0,0,0.03)');
+        });
+        hitRect.addEventListener('mousemove', moveTooltip);
+        hitRect.addEventListener('mouseleave', () => {
+            hideTooltip();
+            hitRect.setAttribute('fill', 'transparent');
+        });
+        svg.appendChild(hitRect);
+    });
+}
+
+function renderSavingsRateChart() {
+    const svg = $('#savings-chart');
+    const summaryEl = $('#savings-rate-summary');
+    if (!svg || !summaryEl) return;
+    svg.innerHTML = '';
+
+    const buckets = {};
+    FILTERED_DATA.forEach(d => {
+        const ym = d['月份'];
+        if (!/^[0-9]{6}$/.test(ym)) return;
+        if (!buckets[ym]) buckets[ym] = { income: 0, expenseRaw: 0 };
+        if (d['收支'] === '收入') {
+            buckets[ym].income += d['計算調整後金額'];
+        } else {
+            const raw = Number(d['原始花費金額']) || 0;
+            buckets[ym].expenseRaw += raw;
+        }
+    });
+
+    const data = Object.entries(buckets)
+        .map(([ym, val]) => {
+            const net = val.income - val.expenseRaw;
+            const rate = val.income > 0 ? (net / val.income) * 100 : 0;
+            const label = `${ym.substring(0,4)}/${ym.substring(4)}`;
+            return { ym, label, net, rate, income: val.income, expenseRaw: val.expenseRaw };
+        })
+        .sort((a, b) => a.ym.localeCompare(b.ym));
+
+    if (!data.length) {
+        summaryEl.textContent = '無資料';
+        const text = createSVGElement('text', {
+            x: '50%', y: '50%', 'text-anchor': 'middle', fill: '#94a3b8'
+        });
+        text.textContent = '無資料';
+        svg.appendChild(text);
+        return;
+    }
+
+    const totalIncome = data.reduce((sum, d) => sum + d.income, 0);
+    const totalExpenseRaw = data.reduce((sum, d) => sum + d.expenseRaw, 0);
+    const netRange = totalIncome - totalExpenseRaw;
+    const rateRange = totalIncome > 0 ? (netRange / totalIncome) * 100 : 0;
+    const firstLabel = data[0].label;
+    const lastLabel = data[data.length - 1].label;
+    const rangeLabel = firstLabel === lastLabel ? firstLabel : `${firstLabel} ~ ${lastLabel}`;
+    summaryEl.textContent = `${rangeLabel} · ${rateRange.toFixed(1)}% · 淨額 ${formatMoney(netRange)}`;
+    summaryEl.style.color = netRange >= 0 ? 'var(--income)' : 'var(--expense)';
+
+    const w = svg.clientWidth || 600;
+    const h = svg.clientHeight || 260;
+    const pad = { t: 20, r: 30, b: 30, l: 50 };
+
+    const rates = data.map(d => d.rate);
+    const yMax = Math.max(20, Math.max(...rates, 0));
+    const yMin = Math.min(-20, Math.min(...rates, 0));
+    const yRange = yMax - yMin || 1;
+
+    const plotW = w - pad.l - pad.r;
+    const plotH = h - pad.t - pad.b;
+    const stepX = data.length > 1 ? plotW / (data.length - 1) : 0;
+    const isCrowdedX = data.length > 6 && stepX < 50;
+
+    // grid lines
+    for (let i = 0; i <= 4; i++) {
+        const val = yMin + (yRange / 4) * i;
+        const y = pad.t + plotH - ((val - yMin) / yRange) * plotH;
+        const line = createSVGElement('line', {
+            x1: pad.l, x2: w - pad.r, y1: y, y2: y,
+            stroke: val === 0 ? 'var(--muted)' : '#e2e8f0',
+            'stroke-dasharray': val === 0 ? '2 4' : '4 4',
+            'stroke-width': val === 0 ? 1.5 : 1
+        });
+        svg.appendChild(line);
+
+        const label = createSVGElement('text', {
+            x: pad.l - 8,
+            y: y + 4,
+            'text-anchor': 'end',
+            'font-size': 10,
+            fill: '#94a3b8'
+        });
+        label.textContent = `${Math.round(val)}%`;
+        svg.appendChild(label);
+    }
+
+    // Line path
+    const pathCoords = data.map((d, idx) => {
+        const x = pad.l + (data.length > 1 ? stepX * idx : plotW / 2);
+        const y = pad.t + plotH - ((d.rate - yMin) / yRange) * plotH;
+        return { x, y, datum: d };
+    });
+
+    const pathData = pathCoords.map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`).join(' ');
+    const path = createSVGElement('path', {
+        d: pathData,
+        fill: 'none',
+        stroke: 'var(--primary)',
+        'stroke-width': 2.5
+    });
+    svg.appendChild(path);
+
+    pathCoords.forEach((pt, idx) => {
+        const circle = createSVGElement('circle', {
+            cx: pt.x,
+            cy: pt.y,
+            r: 4,
+            fill: '#fff',
+            stroke: 'var(--primary)',
+            'stroke-width': 2
+        });
+        circle.addEventListener('mouseenter', (e) => {
+            showTooltip(e, `
+                <div style="font-weight:bold;margin-bottom:4px">${pt.datum.label}</div>
+                <div>收入：<b>${formatMoney(pt.datum.income)}</b></div>
+                <div>支出(原始)：<b>${formatMoney(pt.datum.expenseRaw)}</b></div>
+                <div>儲蓄率：<b>${pt.datum.rate.toFixed(1)}%</b></div>
+            `);
+        });
+        circle.addEventListener('mousemove', moveTooltip);
+        circle.addEventListener('mouseleave', hideTooltip);
+        svg.appendChild(circle);
+    });
+
+    // axis labels
+    pathCoords.forEach((pt, idx) => {
+        const label = createSVGElement('text', {
+            x: pt.x,
+            y: h - 8,
+            'text-anchor': 'middle',
+            'font-size': 10,
+            fill: '#64748b'
+        });
+        label.textContent = data[idx].label;
+        if (isCrowdedX) {
+            label.setAttribute('transform', `rotate(45, ${pt.x}, ${h - 8})`);
+            label.setAttribute('text-anchor', 'start');
+            label.setAttribute('font-size', '9');
+        }
+        svg.appendChild(label);
+    });
+}
+
+
+function renderCategoryBreakdown() {
+    const svg = $('#category-chart');
+    svg.innerHTML = '';
+    
+    const pieCatType = $('#pie-cat-select').value;
+    const expData = FILTERED_DATA.filter(d => d['收支'] === '支出');
+    
+    let groups = {};
+    const buildGroups = () => {
+        groups = {};
+        expData.forEach(d => {
+            const checkVal = pieCatType === 'main' ? d['分類'] : (d['子分類'] || '(未分類)');
+            if (hiddenCategories.has(checkVal)) return;
+            const key = `${d['分類']} - ${d['子分類'] || '(未分類)'}`;
+            if (!groups[key]) groups[key] = { raw: 0, adj: 0, main: d['分類'] };
+            groups[key].raw += d['原始花費金額'];
+            groups[key].adj += d['計算調整後金額'];
+        });
+    };
+    buildGroups();
+    
+    if (Object.keys(groups).length === 0 && expData.length > 0 && hiddenCategories.size > 0) {
+        // Safety reset if hidden cats blocked everything after a filter change
+        hiddenCategories.clear();
+        buildGroups();
+    }
+
+    const mainCatStats = {};
+    FILTERED_DATA.forEach(d => {
+        if (d['收支'] === '支出') {
+            const m = d['分類'];
+            mainCatStats[m] = (mainCatStats[m] || 0) + d['計算調整後金額'];
+        }
+    });
+    const sortedMainCats = Object.keys(mainCatStats).sort((a,b) => mainCatStats[b] - mainCatStats[a]);
+
+    const sortedKeys = Object.keys(groups).sort((a,b) => {
+        const mainA = groups[a].main;
+        const mainB = groups[b].main;
+        if (mainA !== mainB) {
+            return sortedMainCats.indexOf(mainA) - sortedMainCats.indexOf(mainB);
+        }
+        return groups[b].adj - groups[a].adj;
+    });
+
+    if (sortedKeys.length === 0) {
+        svg.setAttribute('height', '50');
+        svg.style.height = '50px';
+        svg.innerHTML = '<text x="50%" y="50%" text-anchor="middle" fill="#94a3b8" font-size="12">無資料</text>';
+        return;
+    } else {
+        if (svg.style.height === '50px') svg.style.height = '';
+    }
+
+    const rowHeight = 40;
+    const pad = { t: 20, b: 20, l: 180, r: 120 };
+    let w = svg.getBoundingClientRect().width;
+    if (!w || w < 50) w = svg.clientWidth || 800;
+    const h = Math.max(300, sortedKeys.length * rowHeight + pad.t + pad.b);
+    svg.setAttribute('height', h);
+    svg.style.height = h + 'px';
+
+    const maxVal = Math.max(...sortedKeys.map(k => Math.max(groups[k].raw, groups[k].adj))) || 100;
+    
+    sortedKeys.forEach((key, i) => {
+        const data = groups[key];
+        const y = pad.t + i * rowHeight;
+        const barMaxW = w - pad.l - pad.r;
+        
+        const label = createSVGElement('text', {
+            x: pad.l - 10, y: y + 20, 'text-anchor': 'end',
+            'font-size': 12, fill: '#475569', 'dominant-baseline': 'middle'
+        });
+        let labelText = key;
+        if (labelText.length > 20) labelText = labelText.substring(0, 19) + '...';
+        label.textContent = labelText;
+        svg.appendChild(label);
+
+        if (data.raw > data.adj) {
+            const rawW = (data.raw / maxVal) * barMaxW;
+            const rectRaw = createSVGElement('rect', {
+                x: pad.l, y: y + 10, width: rawW, height: 20,
+                fill: '#cbd5e1', rx: 4
+            });
+            svg.appendChild(rectRaw);
+        }
+
+        const adjW = (data.adj / maxVal) * barMaxW;
+        const colorIdx = sortedMainCats.indexOf(data.main);
+        const color = CONFIG.palette[colorIdx % CONFIG.palette.length];
+        
+        const rectAdj = createSVGElement('rect', {
+            x: pad.l, y: y + 10, width: 0, height: 20,
+            fill: color, rx: 4
+        });
+        
+        anime({
+            targets: rectAdj,
+            width: adjW,
+            easing: 'easeOutQuart',
+            duration: 800,
+            delay: i * 50
+        });
+        svg.appendChild(rectAdj);
+
+        const text = createSVGElement('text', {
+            x: pad.l + Math.max((data.raw/maxVal)*barMaxW, adjW) + 8, y: y + 20,
+            'font-size': 11, fill: '#64748b', 'dominant-baseline': 'middle'
+        });
+        
+        const diff = data.raw - data.adj;
+        let content = `<tspan font-weight="bold" fill="#0f172a">${formatMoney(data.adj)}</tspan>`;
+        if (diff > 0) {
+            content += ` <tspan fill="#cbd5e1" font-size="10">(${formatMoney(data.raw)})</tspan>`;
+        }
+        text.innerHTML = content;
+        svg.appendChild(text);
+        
+        const hitRect = createSVGElement('rect', {
+            x: 0, y: y, width: w, height: rowHeight,
+            fill: 'transparent', style: 'cursor:pointer'
+        });
+        hitRect.addEventListener('mouseenter', (e) => {
+            hitRect.setAttribute('fill', 'rgba(0,0,0,0.02)');
+            showTooltip(e, `
+                <div style="font-weight:bold;margin-bottom:4px">${escapeHTML(key)}</div>
+                <div>原始花費金額: ${formatMoney(data.raw)}</div>
+                <div>計算調整後金額: <b>${formatMoney(data.adj)}</b></div>
+            `);
+        });
+        hitRect.addEventListener('mousemove', moveTooltip);
+        hitRect.addEventListener('mouseleave', () => {
+            hitRect.setAttribute('fill', 'transparent');
+            hideTooltip();
+        });
+        svg.appendChild(hitRect);
+    });
+}
+
+function renderCategoryMonthHeatmap() {
+    const grid = $('#cat-month-heatmap');
+    const emptyMsg = $('#heatmap-empty');
+    const legend = $('#heatmap-legend');
+    const container = $('#heatmap-grid-container');
+    if (!grid) return;
+    grid.innerHTML = '';
+    if (emptyMsg) emptyMsg.style.display = 'none';
+    if (legend) legend.style.display = 'flex';
+    if (container) container.classList.remove('scroll-y');
+
+    const expData = FILTERED_DATA.filter(d => d['收支'] === '支出' && /^[0-9]{6}$/.test(d['月份']));
+    if (!expData.length) {
+        if (emptyMsg) emptyMsg.style.display = '';
+        if (legend) legend.style.display = 'none';
+        return;
+    }
+
+    const monthList = Array.from(new Set(expData.map(d => d['月份']))).sort();
+    const monthLabels = monthList.map(m => `${m.substring(0,4)}/${m.substring(4)}`);
+
+    const categoryTotals = {};
+    const matrix = {};
+    const useSubCategory = HEATMAP_MODE === 'sub';
+
+    expData.forEach(d => {
+        const cat = useSubCategory ? (d['子分類'] || '未分類') : (d['分類'] || '未分類');
+        const month = d['月份'];
+        if (!monthList.includes(month)) return;
+        const raw = Number(d['原始花費金額']) || 0;
+        categoryTotals[cat] = (categoryTotals[cat] || 0) + raw;
+        if (!matrix[cat]) matrix[cat] = {};
+        matrix[cat][month] = (matrix[cat][month] || 0) + raw;
+    });
+
+    const sortedCategories = Object.entries(categoryTotals)
+        .sort((a, b) => b[1] - a[1]);
+    const categoryLimit = useSubCategory ? sortedCategories.length : 8;
+    const categories = sortedCategories
+        .slice(0, categoryLimit)
+        .map(([cat]) => cat);
+
+    if (!categories.length) {
+        if (emptyMsg) emptyMsg.style.display = '';
+        if (legend) legend.style.display = 'none';
+        return;
+    }
+
+    const flattenValues = [];
+    categories.forEach(cat => {
+        monthList.forEach(m => {
+            flattenValues.push((matrix[cat] && matrix[cat][m]) || 0);
+        });
+    });
+    const maxCellValue = Math.max(...flattenValues, 0) || 1;
+
+    grid.style.gridTemplateColumns = `120px repeat(${monthList.length}, minmax(90px,1fr))`;
+    if (monthList.length > 12) {
+        grid.style.minWidth = `${120 + monthList.length * 110}px`;
+    } else {
+        grid.style.minWidth = '';
+    }
+
+    const headerBlank = document.createElement('div');
+    headerBlank.className = 'heatmap-header';
+    headerBlank.textContent = '';
+    grid.appendChild(headerBlank);
+
+    monthLabels.forEach(label => {
+        const cell = document.createElement('div');
+        cell.className = 'heatmap-header';
+        cell.textContent = label;
+        grid.appendChild(cell);
+    });
+
+    const colorForValue = (val) => {
+        const intensity = Math.max(0.05, (val / maxCellValue));
+        const isDark = document.body.classList.contains('dark');
+        const base = isDark ? '96,165,250' : '59,130,246';
+        const baseAlpha = isDark ? 0.2 : 0.12;
+        const rangeAlpha = isDark ? 0.5 : 0.55;
+        return `rgba(${base}, ${baseAlpha + intensity * rangeAlpha})`;
+    };
+
+    categories.forEach(cat => {
+        const labelCell = document.createElement('div');
+        labelCell.className = 'heatmap-label';
+        const badgeLabel = useSubCategory ? '子' : '主';
+        labelCell.innerHTML = `<span>${escapeHTML(cat)}</span><span class="heatmap-label-badge">${badgeLabel}</span>`;
+        grid.appendChild(labelCell);
+
+        const isDarkMode = document.body.classList.contains('dark');
+        monthList.forEach(month => {
+            const amount = (matrix[cat] && matrix[cat][month]) || 0;
+            const cell = document.createElement('div');
+            cell.className = 'heatmap-cell';
+            cell.style.color = isDarkMode ? '#e2e8f0' : '#0f172a';
+            cell.style.background = amount ? colorForValue(amount) : (isDarkMode ? '#1f2937' : '#f1f5f9');
+            cell.textContent = amount ? formatCompactMoney(amount) : '-';
+
+            cell.addEventListener('mouseenter', (e) => {
+                showTooltip(e, `
+                    <div style="font-weight:bold;margin-bottom:4px">${escapeHTML(cat)} · ${month.substring(0,4)}/${month.substring(4)}</div>
+                    <div>原始花費金額：<b>${formatMoney(amount)}</b></div>
+                `);
+            });
+            cell.addEventListener('mousemove', moveTooltip);
+            cell.addEventListener('mouseleave', hideTooltip);
+
+            grid.appendChild(cell);
+        });
+    });
+
+    if (container && useSubCategory && categories.length > 8) {
+        container.classList.add('scroll-y');
+    }
+}
+
+function renderWeekChart() {
+    const svg = $('#week-chart');
+    svg.innerHTML = '';
+    const w = svg.clientWidth || 400;
+    const h = svg.clientHeight || 250;
+    const pad = { t: 20, b: 30, l: 40, r: 20 };
+
+    const days = ['日', '一', '二', '三', '四', '五', '六'];
+    const counts = new Array(7).fill(0);
+    const totals = new Array(7).fill(0);
+    
+    FILTERED_DATA.forEach(d => {
+        if (d['收支'] === '支出') {
+            const dayIdx = new Date(d.dateObj).getDay();
+            totals[dayIdx] += d['計算調整後金額'];
+            counts[dayIdx]++;
+        }
+    });
+
+    const avgs = totals.map((t, i) => counts[i] ? t / counts[i] : 0);
+    const maxVal = Math.max(...avgs) || 100;
+
+    const step = (w - pad.l - pad.r) / 7;
+    const barW = step * 0.6;
+
+    days.forEach((day, i) => {
+        const val = avgs[i];
+        const barH = (val / maxVal) * (h - pad.b - pad.t);
+        const x = pad.l + step * i + (step - barW)/2;
+        const y = h - pad.b - barH;
+
+        const rect = createSVGElement('rect', {
+            x: x, y: h - pad.b, width: barW, height: 0,
+            fill: CONFIG.palette[i % CONFIG.palette.length], rx: 4
+        });
+        
+        anime({
+            targets: rect,
+            y: y, height: barH,
+            easing: 'easeOutQuart',
+            duration: 800,
+            delay: i * 100
+        });
+        svg.appendChild(rect);
+
+        const label = createSVGElement('text', {
+            x: x + barW/2, y: h - 10, 'text-anchor': 'middle',
+            'font-size': 12, fill: '#64748b'
+        });
+        label.textContent = day;
+        svg.appendChild(label);
+
+        const hitRect = createSVGElement('rect', {
+            x: pad.l + step * i, y: 0, width: step, height: h,
+            fill: 'transparent', style: 'cursor:pointer'
+        });
+        hitRect.addEventListener('mouseenter', (e) => {
+            hitRect.setAttribute('fill', 'rgba(0,0,0,0.03)');
+            showTooltip(e, `
+                <div style="font-weight:bold;margin-bottom:4px">週${escapeHTML(day)}</div>
+                <div>平均支出: <b>${formatMoney(val)}</b></div>
+            `);
+        });
+        hitRect.addEventListener('mousemove', moveTooltip);
+        hitRect.addEventListener('mouseleave', () => {
+            hitRect.setAttribute('fill', 'transparent');
+            hideTooltip();
+        });
+        svg.appendChild(hitRect);
+    });
+}
+
+function renderAccountChart() {
+    const svg = $('#account-chart');
+    svg.innerHTML = '';
+    const w = svg.clientWidth || 400;
+    const h = svg.clientHeight || 250;
+    const pad = { t: 20, b: 20, l: 100, r: 120 };
+
+    const groups = {};
+    FILTERED_DATA.forEach(d => {
+        if (d['收支'] === '支出') {
+            const acc = d['收支帳戶'] || '未分類';
+            if (!groups[acc]) groups[acc] = { raw: 0, adj: 0 };
+            groups[acc].raw += d['原始花費金額'];
+            groups[acc].adj += d['計算調整後金額'];
+        }
+    });
+
+    const sorted = Object.entries(groups).sort((a,b) => b[1].adj - a[1].adj).slice(0, 8);
+    if (sorted.length === 0) {
+        svg.innerHTML = '<text x="50%" y="50%" text-anchor="middle" fill="#94a3b8">無資料</text>';
+        return;
+    }
+
+    const maxVal = Math.max(...sorted.map(([_, v]) => Math.max(v.raw, v.adj))) || 100;
+    const rowH = (h - pad.t - pad.b) / sorted.length;
+    const barMaxH = Math.min(30, rowH * 0.7);
+
+    sorted.forEach(([acc, data], i) => {
+        const y = pad.t + i * rowH + (rowH - barMaxH)/2;
+        const barMaxW = w - pad.l - pad.r;
+
+        const label = createSVGElement('text', {
+            x: pad.l - 10, y: y + barMaxH/2 + 4, 'text-anchor': 'end',
+            'font-size': 12, fill: '#475569'
+        });
+        label.textContent = acc;
+        svg.appendChild(label);
+
+        if (data.raw > data.adj) {
+            const rawW = (data.raw / maxVal) * barMaxW;
+            const rectRaw = createSVGElement('rect', {
+                x: pad.l, y: y, width: rawW, height: barMaxH,
+                fill: '#cbd5e1', rx: 4
+            });
+            svg.appendChild(rectRaw);
+        }
+
+        const adjW = (data.adj / maxVal) * barMaxW;
+        const rect = createSVGElement('rect', {
+            x: pad.l, y: y, width: 0, height: barMaxH,
+            fill: CONFIG.palette[(i+5) % CONFIG.palette.length], rx: 4
+        });
+        
+        anime({
+            targets: rect,
+            width: adjW,
+            easing: 'easeOutQuart',
+            duration: 800,
+            delay: i * 50
+        });
+        svg.appendChild(rect);
+
+        const valText = createSVGElement('text', {
+            x: pad.l + Math.max((data.raw/maxVal)*barMaxW, adjW) + 6, y: y + barMaxH/2 + 4,
+            'font-size': 11, fill: '#64748b'
+        });
+        
+        const diff = data.raw - data.adj;
+        let content = `<tspan font-weight="bold" fill="#0f172a">${formatMoney(data.adj)}</tspan>`;
+        if (diff > 0) {
+            content += ` <tspan fill="#cbd5e1" font-size="10">(${formatMoney(data.raw)})</tspan>`;
+        }
+        valText.innerHTML = content;
+        svg.appendChild(valText);
+
+        const hitRect = createSVGElement('rect', {
+            x: 0, y: pad.t + i * rowH, width: w, height: rowH,
+            fill: 'transparent', style: 'cursor:pointer'
+        });
+        hitRect.addEventListener('mouseenter', (e) => {
+            hitRect.setAttribute('fill', 'rgba(0,0,0,0.03)');
+            showTooltip(e, `
+                <div style="font-weight:bold;margin-bottom:4px">${escapeHTML(acc)}</div>
+                <div>原始花費金額: ${formatMoney(data.raw)}</div>
+                <div>計算調整後金額: <b>${formatMoney(data.adj)}</b></div>
+            `);
+        });
+        hitRect.addEventListener('mousemove', moveTooltip);
+        hitRect.addEventListener('mouseleave', () => {
+            hitRect.setAttribute('fill', 'transparent');
+            hideTooltip();
+        });
+        svg.appendChild(hitRect);
+    });
+}
+
+function renderMerchantTable(){
+    const tbody = $('#merchant-table tbody');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+
+    const map = {};
+    FILTERED_DATA.forEach(d => {
+        if (d['收支'] !== '支出') return;
+        const store = (d['店家'] || '未標註').trim();
+        if (!map[store]) map[store] = { sum: 0, count: 0 };
+        const rawAmount = Number(d['原始花費金額']) || 0;
+        map[store].sum += rawAmount;
+        map[store].count++;
+    });
+
+    const rows = Object.entries(map)
+        .sort((a, b) => b[1].sum - a[1].sum)
+        .slice(0, 10);
+
+    rows.forEach(([store, info], idx) => {
+        const tr = document.createElement('tr');
+        const avg = info.sum / info.count;
+        tr.innerHTML = `
+            <td class="merchant-rank">${idx + 1}</td>
+            <td class="merchant-name">${escapeHTML(store)}</td>
+            <td class="merchant-count">${info.count}</td>
+            <td class="merchant-amount">${formatMoney(info.sum)}</td>
+            <td class="merchant-avg">${formatMoney(avg)}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    $('#merchant-summary').textContent = rows.length
+        ? `顯示前 ${rows.length} 名`
+        : '無支出資料';
+}
+
+/* ----------------------------------------------------------------
+   5.a Calendar (Monthly View with Independent Data Source)
+   ---------------------------------------------------------------- */
+function ensureCalendarState() {
+    if (!CALENDAR_STATE) {
+        const now = new Date();
+        CALENDAR_STATE = { year: now.getFullYear(), month: now.getMonth() + 1 };
+    }
+}
+
+function shiftCalendar(deltaMonths) {
+    ensureCalendarState();
+    let y = CALENDAR_STATE.year;
+    let m = CALENDAR_STATE.month + deltaMonths;
+    while (m < 1) { m += 12; y -= 1; }
+    while (m > 12) { m -= 12; y += 1; }
+    CALENDAR_STATE.year = y;
+    CALENDAR_STATE.month = m;
+    renderCalendar();
+}
+
+function resetCalendarToToday() {
+    const now = new Date();
+    CALENDAR_STATE = { year: now.getFullYear(), month: now.getMonth() + 1 };
+    renderCalendar();
+}
+
+function getCalendarFilteredData(targetYear, targetMonth) {
+    // Calendar ignores Global Date Range but respects other filters
+    return RAW_DATA.filter(d => {
+        if(!d.dateObj) return false;
+        
+        // Check Year/Month of the Calendar View
+        const y = d.dateObj.getFullYear();
+        const m = d.dateObj.getMonth() + 1;
+        if (y !== targetYear || m !== targetMonth) return false;
+
+        // Respect Category/Amount/Search filters
+        const mainVal = d['分類'] || '(未分類)';
+        const subVal = d['子分類'] || '(未分類)';
+        const mainMatch = currentFilters.mainCat.has('all') || currentFilters.mainCat.has(mainVal);
+        const subMatch = currentFilters.subCat.has('all') || currentFilters.subCat.has(subVal);
+
+        if (!mainMatch) return false;
+        if (!subMatch) return false;
+
+        if (currentFilters.amountMin || currentFilters.amountMax) {
+            const raw = Number(d['原始花費金額']) || 0;
+            const adj = Number(d['計算調整後金額']) || raw;
+            const target = currentFilters.amountType === 'adj' ? adj : raw;
+            if (currentFilters.amountMin && target < Number(currentFilters.amountMin)) return false;
+            if (currentFilters.amountMax && target > Number(currentFilters.amountMax)) return false;
+        }
+        if (searchTerm) {
+            const hay = ((d['店家'] || '') + ' ' + (d['備註'] || '')).toLowerCase();
+            if (!hay.includes(searchTerm)) return false;
+        }
+        return true;
+    });
+}
+
+function renderCalendar() {
+    ensureCalendarState();
+    const grid = document.getElementById('calendar-grid');
+    if (!grid) return;
+    const display = document.getElementById('cal-display');
+    const { year, month } = CALENDAR_STATE;
+    display.textContent = `${year} / ${String(month).padStart(2,'0')}`;
+
+    const today = new Date();
+    const isCurrentYearMonth = (today.getFullYear() === year && (today.getMonth()+1) === month);
+
+    const firstDay = new Date(year, month - 1, 1);
+    const daysInMonth = new Date(year, month, 0).getDate();
+
+    // Use dedicated data fetching for calendar
+    const monthlyRecords = getCalendarFilteredData(year, month);
+
+    const dayMap = {};
+    monthlyRecords.forEach(d => {
+        const day = d.dateObj.getDate();
+        if (!dayMap[day]) dayMap[day] = { income: 0, expense: 0, items: [] };
+        if (d['收支'] === '收入') dayMap[day].income += d['計算調整後金額'];
+        else dayMap[day].expense += d['計算調整後金額'];
+        dayMap[day].items.push(d);
+    });
+
+    const startWeekday = firstDay.getDay();
+    const cells = [];
+    for (let i=0;i<startWeekday;i++) cells.push({ empty:true });
+    for (let d=1; d<=daysInMonth; d++) {
+        const isToday = isCurrentYearMonth && (today.getDate() === d);
+        cells.push({ day: d, data: dayMap[d], isToday });
+    }
+    while (cells.length % 7 !== 0) cells.push({ empty:true });
+
+    grid.innerHTML = '';
+    cells.forEach(cell => {
+        const div = document.createElement('div');
+        div.className = 'calendar-cell';
+        if (cell.empty) {
+            div.classList.add('other-month');
+            div.innerHTML = '<div class="cal-empty">&nbsp;</div>';
+        } else {
+            const d = cell.day;
+            const info = cell.data;
+            if (cell.isToday) {
+                div.classList.add('today-highlight');
+            }
+            let inner = `<div class='cal-day-number'>${d}</div>`;
+            if (info) {
+                if (info.income > 0) inner += `<div class='cal-income'>+${Math.round(info.income).toLocaleString()}</div>`;
+                if (info.expense > 0) inner += `<div class='cal-expense'>-${Math.round(info.expense).toLocaleString()}</div>`;
+                if (info.income === 0 && info.expense === 0) inner += `<div class='cal-empty'>無</div>`;
+            } else {
+                inner += `<div class='cal-empty'>無</div>`;
+            }
+            div.innerHTML = inner;
+
+            if (info) {
+                div.addEventListener('mouseenter', e => {
+                    const lines = info.items.slice(0,8).map(it => {
+                        const amt = (it['收支']==='收入'? '+' : '-') + Math.round(it['計算調整後金額']);
+                        return `<div style='display:flex;justify-content:space-between;gap:8px'><span style='max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'>${escapeHTML(it['子分類']||it['分類'])}</span><span style='font-weight:600;color:${it['收支']==='收入'?'var(--income)':'var(--expense)'}'>${escapeHTML(amt)}</span></div>`;
+                    }).join('');
+                    const more = info.items.length>8 ? `<div style='font-size:10px;color:#94a3b8;margin-top:4px'>... 其餘 ${info.items.length-8} 筆</div>` : '';
+                    showTooltip(e, `<div style='font-weight:700;margin-bottom:4px'>${year}-${String(month).padStart(2,'0')}-${String(d).padStart(2,'0')}</div>${lines}${more}`);
+                });
+                div.addEventListener('mousemove', moveTooltip);
+                div.addEventListener('mouseleave', hideTooltip);
+            }
+
+            div.addEventListener('click', () => {
+                openCalendarDetailModal(year, month, d, info ? info.items : []);
+            });
+        }
+        grid.appendChild(div);
+    });
+}
+
+function openCalendarDetailModal(year, month, day, items){
+    const backdrop = document.getElementById('cal-modal');
+    if (!backdrop) return;
+    const titleEl = document.getElementById('cal-modal-title');
+    const subEl = document.getElementById('cal-modal-sub');
+    const listEl = document.getElementById('cal-detail-list');
+    const emptyEl = document.getElementById('cal-detail-empty');
+
+    const y = year;
+    const m = String(month).padStart(2,'0');
+    const d = String(day).padStart(2,'0');
+    titleEl.textContent = `${y}-${m}-${d}`;
+
+    if (items && items.length){
+        let income = 0, expense = 0;
+        items.forEach(it => {
+            if (it['收支'] === '收入') income += it['計算調整後金額'];
+            else expense += it['計算調整後金額'];
+        });
+        subEl.textContent = `共 ${items.length} 筆 · 收入 ${formatMoney(income)} · 支出 ${formatMoney(expense)}`;
+    } else {
+        subEl.textContent = '此日期沒有明細資料';
+    }
+
+    listEl.innerHTML = '';
+    if (!items || !items.length){
+        emptyEl.style.display = '';
+    } else {
+        emptyEl.style.display = 'none';
+        items
+            .slice()
+            .sort((a,b) => (a['原始花費金額']||0) - (b['原始花費金額']||0))
+            .forEach(it => {
+                const li = document.createElement('li');
+                li.className = 'cal-detail-item';
+                const isIncome = it['收支'] === '收入';
+                const tag = `${it['分類']||''}${it['子分類']? ' / '+it['子分類'] : ''}`;
+                const noteParts = [it['店家'], it['備註']].filter(Boolean).map(escapeHTML);
+                const note = noteParts.join(' · ');
+                const amtNum = it['計算調整後金額'] || it['原始花費金額'] || 0;
+                const sign = isIncome ? '+' : '-';
+                const cls = isIncome ? 'income' : 'expense';
+                li.innerHTML = `
+                    <div class="cal-detail-row">
+                        <div class="cal-detail-main">
+                            <div class="cal-detail-tag">${escapeHTML(tag || '未分類')}</div>
+                            ${note ? `<div class="cal-detail-note">${note}</div>` : ''}
+                        </div>
+                        <div class="cal-detail-amount ${cls}">${sign}${Math.round(amtNum).toLocaleString()}</div>
+                    </div>
+                `;
+                listEl.appendChild(li);
+            });
+    }
+
+    backdrop.style.display = 'flex';
+}
+
+/* ----------------------------------------------------------------
+   6. Table & Export & Pagination
+   ---------------------------------------------------------------- */
+function renderTable() {
+    const tbody = $('#data-table tbody');
+    tbody.innerHTML = '';
+    
+    const sortedData = [...FILTERED_DATA].sort((a,b) => {
+        for (const level of currentSort) {
+            const dir = level.dir === 'asc' ? 1 : -1;
+            let cmp = 0;
+            switch (level.key) {
+                case 'date':
+                    // Safe date sort (handle nulls)
+                    const ta = a.dateObj ? a.dateObj.getTime() : 0;
+                    const tb = b.dateObj ? b.dateObj.getTime() : 0;
+                    cmp = ta - tb;
+                    break;
+                case 'category':
+                    cmp = String(a['分類'] || '').localeCompare(String(b['分類'] || ''), 'zh-Hant');
+                    break;
+                case 'subcategory':
+                    cmp = String(a['子分類'] || '').localeCompare(String(b['子分類'] || ''), 'zh-Hant');
+                    break;
+                case 'account':
+                    cmp = String(a['收支帳戶'] || '').localeCompare(String(b['收支帳戶'] || ''), 'zh-Hant');
+                    break;
+                case 'io':
+                    cmp = String(a['收支'] || '').localeCompare(String(b['收支'] || ''), 'zh-Hant');
+                    break;
+                case 'raw':
+                    cmp = (a['原始花費金額'] || 0) - (b['原始花費金額'] || 0);
+                    break;
+                case 'adj':
+                    cmp = (a['計算調整後金額'] || 0) - (b['計算調整後金額'] || 0);
+                    break;
+                default:
+                    cmp = 0;
+            }
+            if (cmp !== 0) return cmp * dir;
+        }
+        return 0;
+    });
+    
+    const totalItems = sortedData.length;
+    const totalPages = Math.ceil(totalItems / itemsPerPage);
+    
+    if (currentPage > totalPages) currentPage = totalPages || 1;
+    if (currentPage < 1) currentPage = 1;
+
+    const startIdx = (currentPage - 1) * itemsPerPage;
+    const endIdx = startIdx + itemsPerPage;
+    const displayData = sortedData.slice(startIdx, endIdx);
+    
+    displayData.forEach(d => {
+        const tr = document.createElement('tr');
+        const isInc = d['收支'] === '收入';
+        const moneyRawSpan = document.createElement('span');
+        moneyRawSpan.className = 'font-mono' + (!isInc && d['原始花費金額']!=d['計算調整後金額'] ? ' line-through' : '');
+        moneyRawSpan.textContent = formatMoney(d['原始花費金額']);
+        const moneyAdjSpan = document.createElement('span');
+        moneyAdjSpan.className = 'font-mono';
+        moneyAdjSpan.style.fontWeight = '700';
+        if(isInc) moneyAdjSpan.style.color = 'var(--income)';
+        moneyAdjSpan.textContent = formatMoney(d['計算調整後金額']);
+
+        tr.appendChild(tdWrap(`<div style="font-weight:500">${escapeHTML(d.displayDate)}</div>`));
+        tr.appendChild(tdWrap(`<span class="tag ${isInc?'tag-inc':'tag-exp'}">${escapeHTML(d['分類'])}</span>`));
+        tr.appendChild(tdWrap(`<span style="color:var(--muted);font-size:13px">${escapeHTML(d['子分類'])}</span>`));
+        tr.appendChild(tdWrap(`<div>${escapeHTML(d['店家'] || '-')}</div><div style="font-size:12px;color:var(--muted)">${escapeHTML(d['備註']||'')}</div>`));
+        tr.appendChild(tdWrap(escapeHTML(d['收支帳戶'])));
+        tr.appendChild(tdWrap(escapeHTML(d['收支'])));
+        const tdRaw = document.createElement('td'); tdRaw.className='text-right'; tdRaw.appendChild(moneyRawSpan); tr.appendChild(tdRaw);
+        const tdAdj = document.createElement('td'); tdAdj.className='text-right'; tdAdj.appendChild(moneyAdjSpan); tr.appendChild(tdAdj);
+        tbody.appendChild(tr);
+    });
+
+    renderPagination(totalItems, totalPages);
+}
+
+function renderPagination(totalItems, totalPages) {
+    const container = $('#pagination-controls');
+    const btnsContainer = $('#pagination-btns');
+    const totalSpan = $('#total-items');
+    
+    if (totalItems === 0) {
+        container.style.display = 'none';
+        return;
+    }
+    
+    container.style.display = 'flex';
+    totalSpan.textContent = totalItems;
+    btnsContainer.innerHTML = '';
+
+    const createBtn = (text, page, disabled=false, active=false) => {
+        const btn = document.createElement('button');
+        btn.className = `page-btn ${active ? 'active' : ''}`;
+        btn.textContent = text;
+        btn.disabled = disabled;
+        if (!disabled && !active) {
+            btn.addEventListener('click', () => {
+                currentPage = page;
+                renderTable();
+                $('.table-container').scrollIntoView({behavior: 'smooth', block: 'start'});
+            });
+        }
+        return btn;
+    };
+
+    btnsContainer.appendChild(createBtn('‹', currentPage - 1, currentPage === 1));
+
+    const range = 2;
+    for (let i = 1; i <= totalPages; i++) {
+        if (i === 1 || i === totalPages || (i >= currentPage - range && i <= currentPage + range)) {
+            btnsContainer.appendChild(createBtn(i, i, false, i === currentPage));
+        } else if (
+            (i === currentPage - range - 1 && i > 1) || 
+            (i === currentPage + range + 1 && i < totalPages)
+        ) {
+            const span = document.createElement('span');
+            span.textContent = '...';
+            span.style.color = 'var(--muted)';
+            span.style.padding = '0 4px';
+            btnsContainer.appendChild(span);
+        }
+    }
+
+    btnsContainer.appendChild(createBtn('›', currentPage + 1, currentPage === totalPages));
+}
+
+/* ----------------------------------------------------------------
+   7. Event Listeners & Init
+   ---------------------------------------------------------------- */
+const tooltip = $('#tooltip');
+function showTooltip(e, html) {
+    tooltip.innerHTML = html;
+    tooltip.style.display = 'block';
+    moveTooltip(e);
+}
+function moveTooltip(e) {
+    const x = e.clientX + 15;
+    const y = e.clientY + 15;
+    tooltip.style.transform = `translate(${x}px, ${y}px)`;
+    tooltip.style.left = 0;
+    tooltip.style.top = 0;
+}
+function hideTooltip() { tooltip.style.display = 'none'; }
+
+let loadingCount = 0;
+function showLoading() {
+    loadingCount++;
+    $('#loading-overlay').style.display = 'flex';
+}
+function hideLoading() {
+    loadingCount--;
+    if (loadingCount <= 0) {
+        loadingCount = 0;
+        $('#loading-overlay').style.display = 'none';
+    }
+}
+
+$('#btn-clear-filter').addEventListener('click', () => {
+    resetFilters();
+    renderAll();
+});
+
+// Table sorting
+document.querySelectorAll('#data-table th.sortable').forEach(th => {
+    th.addEventListener('click', (e) => {
+        const key = th.dataset.sortKey;
+        if (!key) return;
+        const isMulti = e.shiftKey;
+
+        if (!isMulti) {
+            const existing = currentSort[0] && currentSort[0].key === key ? currentSort[0] : null;
+            const newDir = existing ? (existing.dir === 'asc' ? 'desc' : 'asc') : (key === 'date' ? 'desc' : 'asc');
+            currentSort = [{ key, dir: newDir }];
+        } else {
+            const idx = currentSort.findIndex(c => c.key === key);
+            if (idx >= 0) {
+                currentSort[idx].dir = currentSort[idx].dir === 'asc' ? 'desc' : 'asc';
+            } else {
+                currentSort.push({ key, dir: 'asc' });
+            }
+        }
+
+        document.querySelectorAll('.sort-indicator').forEach(span => span.textContent = '');
+        document.querySelectorAll('#data-table th.sortable').forEach(h => {
+            h.classList.remove('sort-multi-level');
+            const badges = h.querySelectorAll('.sort-level-badge');
+            badges.forEach(b => b.remove());
+        });
+
+        currentSort.forEach((level, idx) => {
+            const thEl = document.querySelector(`#data-table th.sortable[data-sort-key="${level.key}"]`);
+            if (!thEl) return;
+
+            const indicator = thEl.querySelector(`.sort-indicator[data-sort-indicator="${level.key}"]`);
+            if (indicator) indicator.textContent = level.dir === 'asc' ? '▲' : '▼';
+
+            thEl.classList.add('sort-multi-level');
+            const badge = document.createElement('span');
+            badge.className = 'sort-level-badge';
+            badge.textContent = String(idx + 1);
+            thEl.appendChild(badge);
+        });
+
+        currentPage = 1;
+        renderTable();
+    });
+});
+
+// Amount type & Search Listeners
+const amountToggle = document.getElementById('amount-type-toggle');
+if (amountToggle) {
+    amountToggle.addEventListener('click', e => {
+        const btn = e.target.closest('.amount-toggle-btn');
+        if (!btn) return;
+        const type = btn.dataset.type;
+        currentFilters.amountType = type;
+        amountToggle.querySelectorAll('.amount-toggle-btn').forEach(b => b.classList.toggle('active', b === btn));
+        applyFilters();
+    });
+}
+['amount-min','amount-max'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+        el.addEventListener('input', e => {
+            const v = e.target.value.trim();
+            currentFilters[id === 'amount-min' ? 'amountMin' : 'amountMax'] = v;
+            applyFilters();
+        });
+    }
+});
+$('#text-search').addEventListener('input', e => { 
+    const val = e.target.value.trim();
+    searchTerm = val.toLowerCase();
+    const floating = document.getElementById('text-search-floating');
+    if (floating && floating.value !== val) floating.value = val;
+    applyFilters(); 
+});
+const floatingSearch = document.getElementById('text-search-floating');
+if (floatingSearch) {
+    floatingSearch.addEventListener('input', e => {
+        const val = e.target.value.trim();
+        searchTerm = val.toLowerCase();
+        const headerInput = document.getElementById('text-search');
+        if (headerInput && headerInput.value !== val) headerInput.value = val;
+        applyFilters();
+    });
+}
+
+// Calendar Modal
+const calModal = document.getElementById('cal-modal');
+if (calModal) {
+    const btnClose = document.getElementById('cal-modal-close');
+    const closeModal = () => { calModal.style.display = 'none'; };
+    if (btnClose) btnClose.addEventListener('click', closeModal);
+    calModal.addEventListener('click', e => {
+        if (e.target === calModal) closeModal();
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && calModal.style.display === 'flex') closeModal();
+    });
+}
+
+$('#btn-dark').addEventListener('click', () => { 
+    document.body.classList.toggle('dark'); 
+    const btn = $('#btn-dark');
+    if(document.body.classList.contains('dark')) btn.classList.add('active');
+    else btn.classList.remove('active');
+    renderCategoryMonthHeatmap();
+});
+
+$('#date-start').addEventListener('change', (e) => { 
+    currentFilters.start = e.target.value; 
+    syncFiltersFromDateRange();
+    applyFilters(); 
+});
+$('#date-end').addEventListener('change', (e) => { 
+    currentFilters.end = e.target.value; 
+    syncFiltersFromDateRange();
+    applyFilters(); 
+});
+
+document.querySelectorAll('[data-quick-range]').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const type = btn.getAttribute('data-quick-range');
+        applyQuickRange(type);
+    });
+});
+
+$('#pie-mode-select').addEventListener('change', () => {
+    renderPieChart();
+});
+$('#pie-cat-select').addEventListener('change', () => {
+    hiddenCategories.clear();
+    renderPieChart();
+    renderCategoryBreakdown();
+});
+
+$('#page-size-select').addEventListener('change', (e) => {
+    itemsPerPage = parseInt(e.target.value);
+    currentPage = 1;
+    renderTable();
+});
+
+const barGroupMode = document.getElementById('bar-group-mode');
+if (barGroupMode) {
+    barGroupMode.addEventListener('change', () => {
+        renderBarChart();
+    });
+}
+
+const heatmapModeSelect = document.getElementById('heatmap-cat-mode');
+if (heatmapModeSelect) {
+    heatmapModeSelect.addEventListener('change', (e) => {
+        HEATMAP_MODE = e.target.value === 'sub' ? 'sub' : 'main';
+        renderCategoryMonthHeatmap();
+    });
+}
+
+// Dropdown interaction
+document.addEventListener('click', (e) => {
+    if (!e.target.closest('.filter-dropdown')) {
+        $$('.filter-dropdown').forEach(el => el.removeAttribute('open'));
+    } else {
+        const dd = e.target.closest('.filter-dropdown');
+        if (dd && dd.classList.contains('disabled')) {
+            e.preventDefault();
+            dd.removeAttribute('open');
+        }
+    }
+});
+
+window.addEventListener('resize', () => {
+    renderBarChart();
+    renderSavingsRateChart();
+    renderCategoryMonthHeatmap();
+    renderCalendar();
+});
+
+// Init
+document.addEventListener('DOMContentLoaded', () => {
+    initApp();
+    const prev = document.getElementById('cal-prev');
+    const next = document.getElementById('cal-next');
+    const today = document.getElementById('cal-today');
+    if (prev) prev.addEventListener('click', () => shiftCalendar(-1));
+    if (next) next.addEventListener('click', () => shiftCalendar(1));
+    if (today) today.addEventListener('click', resetCalendarToToday);
+});
+
+function syncFiltersFromDateRange() {
+    const start = currentFilters.start;
+    const end = currentFilters.end;
+    
+    if (!start && !end) {
+        currentFilters.year = new Set(['all']);
+        currentFilters.month = new Set(['all']);
+    } else {
+        let sY, sM, eY, eM;
+        
+        if (start) {
+            const parts = start.split('-');
+            sY = parseInt(parts[0]);
+            sM = parseInt(parts[1]);
+        } else {
+            sY = 2000; sM = 1;
+        }
+        
+        if (end) {
+            const parts = end.split('-');
+            eY = parseInt(parts[0]);
+            eM = parseInt(parts[1]);
+        } else {
+            eY = 2099; eM = 12;
+        }
+        
+        const years = new Set();
+        const months = new Set();
+        
+        for (let y = sY; y <= eY; y++) {
+            years.add(String(y));
+        }
+        
+        if (eY > sY + 1) {
+            for(let m=1; m<=12; m++) months.add(String(m).padStart(2,'0'));
+        } else if (eY === sY) {
+            for(let m=sM; m<=eM; m++) months.add(String(m).padStart(2,'0'));
+        } else {
+            for(let m=sM; m<=12; m++) months.add(String(m).padStart(2,'0'));
+            for(let m=1; m<=eM; m++) months.add(String(m).padStart(2,'0'));
+        }
+        
+        currentFilters.year = years;
+        currentFilters.month = months;
+    }
+    
+    updateDropdownUI('year');
+    updateDropdownUI('month');
+    updateDropdownUI('mainCat');
+    updateDropdownUI('subCat');
+    
+    updateDropdownSummary('year');
+    updateDropdownSummary('month');
+    updateDropdownSummary('mainCat');
+    updateDropdownSummary('subCat');
+}
+
+function updateDropdownUI(type) {
+    const list = $(`#list-${type}`);
+    if (!list) return;
+    const inputs = list.querySelectorAll('input[type="checkbox"]');
+    const set = currentFilters[type];
+    
+    inputs.forEach(inp => {
+        if (inp.value === 'all') {
+            inp.checked = set.has('all');
+        } else {
+            inp.checked = set.has('all') || set.has(inp.value);
+        }
+    });
+}
+</script>
+</body>
+</html>
